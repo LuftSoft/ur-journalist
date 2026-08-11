@@ -1,6 +1,6 @@
 import { streamText } from "ai";
 import { sectionSystemPrompt, sectionUserPrompt } from "@/lib/ai/prompts";
-import { model, TOKEN_CAPS } from "@/lib/ai/provider";
+import { model, providerCallOptions, TOKEN_CAPS } from "@/lib/ai/provider";
 import { SectionRequestSchema } from "@/lib/ai/schemas";
 import { guard, rateLimitHeaders } from "@/lib/guard";
 
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     // Higher than the full-article call: a regenerate that returns near-identical
     // prose is a wasted click.
     temperature: 0.9,
+    providerOptions: providerCallOptions(),
   });
 
   return result.toTextStreamResponse({

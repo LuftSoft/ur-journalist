@@ -1,6 +1,6 @@
 import { streamText } from "ai";
 import { articleSystemPrompt, articleUserPrompt } from "@/lib/ai/prompts";
-import { model, TOKEN_CAPS } from "@/lib/ai/provider";
+import { model, providerCallOptions, TOKEN_CAPS } from "@/lib/ai/provider";
 import { ArticleRequestSchema } from "@/lib/ai/schemas";
 import { guard, rateLimitHeaders } from "@/lib/guard";
 
@@ -19,6 +19,7 @@ export async function POST(req: Request) {
     prompt: articleUserPrompt(brief, outline),
     maxOutputTokens: TOKEN_CAPS.article,
     temperature: 0.75,
+    providerOptions: providerCallOptions(),
   });
 
   return result.toTextStreamResponse({

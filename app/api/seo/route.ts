@@ -1,6 +1,6 @@
 import { generateObject } from "ai";
 import { seoSystemPrompt, seoUserPrompt } from "@/lib/ai/prompts";
-import { model, TOKEN_CAPS } from "@/lib/ai/provider";
+import { model, providerCallOptions, TOKEN_CAPS } from "@/lib/ai/provider";
 import { SeoMetaSchema, SeoRequestSchema } from "@/lib/ai/schemas";
 import { guard, rateLimitHeaders } from "@/lib/guard";
 import { slugify } from "@/lib/markdown";
@@ -22,6 +22,7 @@ export async function POST(req: Request) {
     prompt: seoUserPrompt(brief, article),
     maxOutputTokens: TOKEN_CAPS.seo,
     temperature: 0.4,
+    providerOptions: providerCallOptions(),
   });
 
   // Models are unreliable about the "ASCII, no diacritics" slug rule,

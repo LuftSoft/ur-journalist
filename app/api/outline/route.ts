@@ -1,6 +1,6 @@
 import { streamObject } from "ai";
 import { outlineSystemPrompt, outlineUserPrompt } from "@/lib/ai/prompts";
-import { model, TOKEN_CAPS } from "@/lib/ai/provider";
+import { model, providerCallOptions, TOKEN_CAPS } from "@/lib/ai/provider";
 import { BriefSchema, OutlineSchema } from "@/lib/ai/schemas";
 import { guard, rateLimitHeaders } from "@/lib/guard";
 
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     prompt: outlineUserPrompt(checked.data),
     maxOutputTokens: TOKEN_CAPS.outline,
     temperature: 0.7,
+    providerOptions: providerCallOptions(),
   });
 
   return result.toTextStreamResponse({

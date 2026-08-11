@@ -1,6 +1,6 @@
 import { streamText } from "ai";
 import { z } from "zod";
-import { model, TOKEN_CAPS } from "@/lib/ai/provider";
+import { model, providerCallOptions, TOKEN_CAPS } from "@/lib/ai/provider";
 import { CHAT_SYSTEM_PROMPT } from "@/lib/chat/knowledge";
 import { chatGuard, rateLimitHeaders } from "@/lib/guard";
 
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     messages,
     maxOutputTokens: TOKEN_CAPS.chat,
     temperature: 0.3,
+    providerOptions: providerCallOptions(),
   });
 
   return result.toTextStreamResponse({
