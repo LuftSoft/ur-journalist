@@ -1,0 +1,106 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useDeferredValue, useMemo } from "react";
+import { Button } from "@/components/ui/Button";
+import type { Outline } from "@/lib/ai/schemas";
+import { cn } from "@/lib/cn";
+import { readingTimeMinutes, wordCount } from "@/lib/markdown";
+
+// The markdown pipeline and syntax highlighter are the heaviest modules here
+// and contribute nothing to first paint.
+const Markdown = dynamic(() => import("@/components/Markdown"), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-3" aria-hidden="true">
+      <div className="h-7 w-2/3 rounded bg-paper-edge" />
+      <div className="h-4 w-full rounded bg-paper-edge/70" />
+      <div className="h-4 w-11/12 rounded bg-paper-edge/70" />
+      <div className="h-4 w-4/5 rounded bg-paper-edge/70" />
+    </div>
+  ),
+});
+
+export function ArticleView({
+  markdown,
+  isStreaming,
+  outline,
+  regeneratingIndex,
+  onRegenerate,
+  toolbar,
+}: {
+  markdown: string;
+  isStreaming: boolean;
+  outline: Outline | null;
+  regeneratingIndex: number | null;
+  onRegenerate: (index: number) => void;
+  toolbar: React.ReactNode;
+}) {
+  // The article re-renders on every streamed token. Deferring the value the
+  // markdown renderer sees keeps the surrounding controls responsive during a
+  // 40-second stream — without this the whole panel feels janky.
+  const deferredMarkdown = useDeferredValue(markdown);
+
+  const stats = useMemo(
+    () => ({
+      words: wordCount(deferredMarkdown),
+      minutes: readingTimeMinutes(deferredMarkdown),
+    }),
+    [deferredMarkdown],
+  );
+
+  const busy = isStreaming || regeneratingIndex !== null;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="overflow-hidden rounded-2xl border border-paper-edge bg-paper shadow-[0_1px_2px_rgba(0,0,0,0.3),0_24px_60px_-30px_rgba(0,0,0,0.8)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-edge/70 bg-white/40 px-5 py-2.5">
+          <p
+            className="font-mono text-[0.7rem] uppercase tracking-wider text-paper-muted"
+            aria-live="polite"
+          >
+            {busy
+              ? "Writing…"
+              : `${stats.words} words · ${stats.minutes} min read`}
+          </p>
+          <div className="flex min-w-0 items-center gap-1.5">{toolbar}</div>
+        </div>
+
+        <article
+          className={cn(
+            "max-h-[min(70vh,900px)] overflow-y-auto px-6 py-7 sm:px-10 sm:py-9",
+            busy && "streaming-caret",
+          )}
+        >
+          <Markdown content={deferredMarkdown} streaming={busy} />
+        </article>
+      </div>
+
+      {outline && !isStreaming && markdown ? (
+        <div className="rounded-xl border border-ink-800 bg-ink-900/60 p-3">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">
+            Not happy with a section? Rewrite just that one.
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {outline.sections.map((section, index) => (
+              <li key={index} className="min-w-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={regeneratingIndex !== null}
+                  onClick={() => onRegenerate(index)}
+                  className="max-w-[18rem]"
+                >
+                  <span className="truncate">
+                    {regeneratingIndex === index ? "Rewriting… " : ""}
+                    {section.heading}
+                  </span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}

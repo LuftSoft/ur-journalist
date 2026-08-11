@@ -1,0 +1,418 @@
+"use client";
+
+import { useObject } from "@ai-sdk/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArticleView } from "@/components/generator/ArticleView";
+import { DraftList } from "@/components/generator/DraftList";
+import { ExportBar } from "@/components/generator/ExportBar";
+import { OutlineEditor } from "@/components/generator/OutlineEditor";
+import { SeoPanel } from "@/components/generator/SeoPanel";
+import { TopicForm } from "@/components/generator/TopicForm";
+import {
+  DEFAULT_BRIEF,
+  OutlineSchema,
+  type Brief,
+  type Outline,
+  type SeoMeta,
+} from "@/lib/ai/schemas";
+import { replaceSection } from "@/lib/markdown";
+import { newDraft, type Draft } from "@/lib/store";
+import { useDraftStore } from "@/lib/store/use-draft-store";
+import { useTextStream } from "@/lib/use-text-stream";
+
+type Step = "brief" | "outline" | "article";
+
+const AUTOSAVE_DELAY_MS = 1200;
+
+/** Surfaces the server's own error text instead of a generic status code. */
+const fetchWithServerErrors: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  if (!response.ok) {
+    const payload = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as { error?: string } | null;
+    throw new Error(payload?.error ?? `Request failed (${response.status})`);
+  }
+  return response;
+};
+
+function describeError(caught: unknown, fallback: string): string {
+  return caught instanceof Error ? caught.message : fallback;
+}
+
+/** Streamed objects arrive incomplete; fill the holes so the UI can render. */
+function viewFromPartial(
+  partial: ReturnType<typeof useObject<typeof OutlineSchema, Outline>>["object"],
+): Outline | null {
+  if (!partial) return null;
+  return {
+    title: partial.title ?? "",
+    angle: partial.angle ?? "",
+    sections: (partial.sections ?? [])
+      .filter((section) => section != null)
+      .map((section) => ({
+        heading: section.heading ?? "",
+        keyPoints: (section.keyPoints ?? []).filter(
+          (point): point is string => typeof point === "string",
+        ),
+      })),
+  };
+}
+
+export function Studio() {
+  const [brief, setBrief] = useState<Brief>(DEFAULT_BRIEF);
+  const [step, setStep] = useState<Step>("brief");
+  const [outline, setOutline] = useState<Outline | null>(null);
+  const [article, setArticle] = useState("");
+  const [seo, setSeo] = useState<SeoMeta | null>(null);
+  const [seoLoading, setSeoLoading] = useState(false);
+  const [seoError, setSeoError] = useState<string | null>(null);
+  const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
+
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [storeError, setStoreError] = useState<string | null>(null);
+
+  const { store, isRemote } = useDraftStore();
+
+  // Set whenever a draft is created or opened, which always precedes any read.
+  // Not seeded with Date.now(): that would be impure work during render.
+  const createdAtRef = useRef(0);
+
+  const outlineStream = useObject({
+    api: "/api/outline",
+    schema: OutlineSchema,
+    fetch: fetchWithServerErrors,
+    onFinish: ({ object }) => {
+      if (object) setOutline(object);
+    },
+  });
+
+  const articleStream = useTextStream();
+  const sectionStream = useTextStream();
+
+  const busy =
+    outlineStream.isLoading ||
+    articleStream.isStreaming ||
+    regeneratingIndex !== null;
+
+  // A snapshot of the current draft, refreshed after every render. Lets the
+  // save paths read the latest values without taking every keystroke as a
+  // dependency (and without re-running their timers on each one).
+  const draftSnapshotRef = useRef<Draft | null>(null);
+  useEffect(() => {
+    draftSnapshotRef.current = activeId
+      ? {
+          id: activeId,
+          createdAt: createdAtRef.current,
+          updatedAt: Date.now(),
+          brief,
+          outline,
+          article,
+          seo,
+        }
+      : null;
+  });
+
+  const reloadDrafts = useCallback(async () => {
+    try {
+      setDrafts(await store.list());
+      setStoreError(null);
+    } catch (caught) {
+      setStoreError(describeError(caught, "Could not load drafts."));
+    }
+  }, [store]);
+
+  // Load the list whenever the store identity changes — that is, on sign in and
+  // sign out. Cancellation matters here: signing out mid-fetch must not paint
+  // the previous account's drafts.
+  useEffect(() => {
+    let cancelled = false;
+    store
+      .list()
+      .then((list) => {
+        if (cancelled) return;
+        setDrafts(list);
+        setStoreError(null);
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return;
+        setStoreError(describeError(caught, "Could not load drafts."));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [store]);
+
+  // Autosave, debounced, and never mid-stream — persisting a half-written
+  // article on every token would hammer the database and store garbage.
+  useEffect(() => {
+    if (!activeId || busy) return;
+    if (!outline && !article) return;
+
+    const timer = setTimeout(() => {
+      const draft = draftSnapshotRef.current;
+      if (!draft) return;
+      store
+        .save(draft)
+        .then(() => store.list())
+        .then((list) => {
+          setDrafts(list);
+          setStoreError(null);
+        })
+        .catch((caught: unknown) => {
+          setStoreError(describeError(caught, "Could not save the draft."));
+        });
+    }, AUTOSAVE_DELAY_MS);
+
+    return () => clearTimeout(timer);
+  }, [activeId, busy, outline, article, seo, brief, store]);
+
+  // Signing in is usually something people do *because* they just wrote
+  // something worth keeping. Carry the open draft into the account store rather
+  // than silently leaving it behind in localStorage.
+  const previousStoreRef = useRef(store);
+  useEffect(() => {
+    if (previousStoreRef.current === store) return;
+    previousStoreRef.current = store;
+
+    const draft = draftSnapshotRef.current;
+    if (!draft || (!draft.outline && !draft.article)) return;
+
+    store
+      .save(draft)
+      .then(() => store.list())
+      .then((list) => setDrafts(list))
+      .catch((caught: unknown) => {
+        setStoreError(describeError(caught, "Could not save the draft."));
+      });
+  }, [store]);
+
+  function startNewDraft(nextBrief: Brief) {
+    const draft = newDraft(nextBrief);
+    createdAtRef.current = draft.createdAt;
+    setActiveId(draft.id);
+    return draft;
+  }
+
+  function planOutline() {
+    setOutline(null);
+    setArticle("");
+    setSeo(null);
+    setSeoError(null);
+    startNewDraft(brief);
+    setStep("outline");
+    outlineStream.submit(brief);
+  }
+
+  async function writeArticle() {
+    if (!outline) return;
+    setStep("article");
+    setSeo(null);
+    setSeoError(null);
+    const text = await articleStream.start({
+      url: "/api/article",
+      body: { brief, outline },
+    });
+    if (text) setArticle(text);
+  }
+
+  async function regenerateSection(index: number) {
+    if (!outline) return;
+    setRegeneratingIndex(index);
+    const text = await sectionStream.start({
+      url: "/api/section",
+      body: { brief, outline, sectionIndex: index },
+    });
+    if (text) setArticle(replaceSection(article, index, text));
+    setRegeneratingIndex(null);
+    // No reset() — it would wipe `error` in the same tick it was set, so a
+    // failed rewrite would show nothing at all. `start()` clears state itself.
+  }
+
+  async function generateSeo() {
+    if (!article) return;
+    setSeoLoading(true);
+    setSeoError(null);
+    try {
+      const response = await fetch("/api/seo", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ brief, article }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+      setSeo(payload as SeoMeta);
+    } catch (caught) {
+      setSeoError(
+        caught instanceof Error ? caught.message : "Something went wrong.",
+      );
+    } finally {
+      setSeoLoading(false);
+    }
+  }
+
+  function resetWorkspace() {
+    outlineStream.clear();
+    articleStream.reset();
+    sectionStream.reset();
+    setOutline(null);
+    setArticle("");
+    setSeo(null);
+    setSeoError(null);
+    setStep("brief");
+  }
+
+  function restart() {
+    resetWorkspace();
+    setActiveId(null);
+    setBrief(DEFAULT_BRIEF);
+  }
+
+  async function openDraft(id: string) {
+    try {
+      const draft = await store.get(id);
+      if (!draft) return;
+      resetWorkspace();
+      createdAtRef.current = draft.createdAt;
+      setActiveId(draft.id);
+      setBrief(draft.brief);
+      setOutline(draft.outline);
+      setArticle(draft.article);
+      setSeo(draft.seo);
+      setStep(draft.article ? "article" : draft.outline ? "outline" : "brief");
+    } catch (caught) {
+      setStoreError(
+        caught instanceof Error ? caught.message : "Could not open the draft.",
+      );
+    }
+  }
+
+  async function deleteDraft(id: string) {
+    try {
+      await store.remove(id);
+      if (id === activeId) restart();
+      await reloadDrafts();
+    } catch (caught) {
+      setStoreError(
+        caught instanceof Error ? caught.message : "Could not delete the draft.",
+      );
+    }
+  }
+
+  const displayedOutline = outline ?? viewFromPartial(outlineStream.object);
+  const outlineReady = outline !== null && !outlineStream.isLoading;
+
+  const displayedArticle = articleStream.isStreaming
+    ? articleStream.text
+    : regeneratingIndex !== null && sectionStream.text
+      ? replaceSection(article, regeneratingIndex, sectionStream.text)
+      : article;
+
+  const streamError =
+    outlineStream.error?.message ?? articleStream.error ?? sectionStream.error;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
+      <div className="flex min-w-0 flex-col gap-5">
+        <section
+          aria-label="Article brief"
+          className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5"
+        >
+          <p className="mb-4 text-xs font-medium uppercase tracking-wider text-accent">
+            Step 1 — the brief
+          </p>
+          <TopicForm
+            brief={brief}
+            onChange={setBrief}
+            onSubmit={planOutline}
+            isLoading={outlineStream.isLoading}
+            disabled={articleStream.isStreaming}
+          />
+        </section>
+
+        {streamError ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+          >
+            {streamError}
+          </p>
+        ) : null}
+
+        {displayedOutline && step !== "brief" ? (
+          <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+            <OutlineEditor
+              outline={displayedOutline}
+              editable={outlineReady && !articleStream.isStreaming}
+              isStreaming={outlineStream.isLoading}
+              isWriting={articleStream.isStreaming}
+              onChange={setOutline}
+              onApprove={writeArticle}
+              onRestart={restart}
+            />
+          </div>
+        ) : null}
+
+        {step === "article" ? (
+          <SeoPanel
+            seo={seo}
+            isLoading={seoLoading}
+            error={seoError}
+            canGenerate={Boolean(article) && !articleStream.isStreaming}
+            onGenerate={generateSeo}
+          />
+        ) : null}
+
+        <DraftList
+          drafts={drafts}
+          activeId={activeId}
+          isRemote={isRemote}
+          onOpen={openDraft}
+          onDelete={deleteDraft}
+          onNew={restart}
+        />
+
+        {storeError ? (
+          <p role="alert" className="text-sm text-danger">
+            {storeError}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="min-w-0 lg:sticky lg:top-6">
+        {step === "article" || displayedArticle ? (
+          <ArticleView
+            markdown={displayedArticle}
+            isStreaming={articleStream.isStreaming}
+            outline={outline}
+            regeneratingIndex={regeneratingIndex}
+            onRegenerate={regenerateSection}
+            toolbar={
+              <ExportBar
+                markdown={article}
+                seo={seo}
+                disabled={!article || articleStream.isStreaming}
+              />
+            }
+          />
+        ) : (
+          <EmptyPaper />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyPaper() {
+  return (
+    <div className="flex min-h-[22rem] flex-col items-center justify-center rounded-2xl border border-dashed border-ink-800 px-6 py-16 text-center">
+      <p className="max-w-sm text-sm leading-relaxed text-ink-400">
+        Your article will appear here. Describe a topic, approve the outline, and
+        it gets written section by section — so you keep control of the shape
+        before a single sentence is generated.
+      </p>
+    </div>
+  );
+}

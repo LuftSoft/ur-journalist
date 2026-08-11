@@ -1,69 +1,291 @@
-import Image from "next/image";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ChatWidget } from "@/components/chat/ChatWidget";
+import { HeroDemo } from "@/components/landing/HeroDemo";
+import { MagneticCta } from "@/components/landing/MagneticCta";
+import { FAQ, FEATURES, PERSONAS, STEPS } from "@/lib/landing/content";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "Outline — the AI blog writer that plans first",
+  description:
+    "Describe a topic, approve the outline, then watch the article get written section by section. Vietnamese and English. Free to try, no signup.",
+  alternates: { canonical: "/" },
+};
+
+const WALL_LINES = ["96%", "91%", "94%", "88%", "97%", "90%", "93%", "86%", "95%"];
+
+export default function Landing() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main
+      id="main"
+      className="mx-auto w-full max-w-[76rem] px-5 pb-24 pt-10 sm:px-8"
+    >
+      {/* ------------------------------------------------------------ hero */}
+      <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        <div className="min-w-0">
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1 text-xs text-ink-400">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+            Free while in beta · no signup to try
           </p>
+
+          <h1 className="text-balance text-4xl font-semibold leading-[1.06] tracking-tight text-ink-200 sm:text-5xl lg:text-[3.4rem]">
+            Most AI writers hand you a wall of text.
+            <span className="block text-accent">This one plans first.</span>
+          </h1>
+
+          <p className="mt-6 max-w-xl text-pretty text-base leading-relaxed text-ink-300 sm:text-lg">
+            You approve the outline before a single sentence gets written. That
+            one step is the difference between a draft you throw away and a
+            draft you publish.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <MagneticCta href="/app">Try it free →</MagneticCta>
+            <a
+              href="#how"
+              className="inline-flex h-12 items-center justify-center rounded-lg border border-ink-700 px-6 text-[0.95rem] font-medium text-ink-200 transition-colors hover:border-ink-600 hover:bg-ink-850 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+            >
+              See how it works
+            </a>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="min-w-0">
+          <HeroDemo />
         </div>
-      </main>
-    </div>
+      </section>
+
+      {/* ------------------------------------------------------ difference */}
+      <section
+        aria-labelledby="difference"
+        className="mt-28 border-t border-ink-800 pt-14"
+      >
+        <h2
+          id="difference"
+          className="max-w-2xl text-balance text-2xl font-semibold tracking-tight text-ink-200 sm:text-3xl"
+        >
+          One prompt in, one wall of text out. That&rsquo;s a toy, and your
+          reader can tell.
+        </h2>
+
+        <div className="mt-10 grid gap-6 sm:grid-cols-2">
+          <div className="scrub-out rounded-2xl border border-ink-800 bg-ink-900/40 p-5">
+            <span className="mb-4 block font-mono text-[0.65rem] uppercase tracking-wider text-ink-600">
+              Everyone else
+            </span>
+            <div aria-hidden="true" className="flex flex-col gap-2.5">
+              {WALL_LINES.map((width, index) => (
+                <span
+                  key={index}
+                  className="block h-1.5 rounded-full bg-ink-700"
+                  style={{ width }}
+                />
+              ))}
+            </div>
+            <p className="mt-5 text-sm leading-relaxed text-ink-400">
+              Undifferentiated prose you have to restructure by hand before it
+              can go anywhere.
+            </p>
+          </div>
+
+          <div className="scrub-in rounded-2xl border border-accent-dim/60 bg-ink-900/70 p-5">
+            <span className="mb-4 block font-mono text-[0.65rem] uppercase tracking-wider text-accent">
+              Here
+            </span>
+            <div aria-hidden="true" className="flex flex-col gap-3.5">
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="flex flex-col gap-1.5">
+                  <span
+                    className="block h-1.5 rounded-full bg-accent/70"
+                    style={{ width: `${72 - row * 6}%` }}
+                  />
+                  <span className="ml-3 block h-1 w-1/2 rounded-full bg-ink-700" />
+                </div>
+              ))}
+            </div>
+            <p className="mt-5 text-sm leading-relaxed text-ink-300">
+              A structure you approved, then prose written against it. Rewrite
+              any one section without disturbing the rest.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------- how it works */}
+      <section
+        aria-labelledby="how-title"
+        id="how"
+        className="reveal mt-28 scroll-mt-8 border-t border-ink-800 pt-14"
+      >
+        <h2
+          id="how-title"
+          className="text-xs font-medium uppercase tracking-wider text-accent"
+        >
+          How it works
+        </h2>
+        <ol className="mt-8 grid gap-8 sm:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="min-w-0">
+              <span className="font-mono text-xs text-ink-600">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h3 className="mt-2 text-lg font-medium text-ink-200">
+                {step.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-400">
+                {step.body}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ------------------------------------------------------- features */}
+      <section
+        aria-labelledby="features"
+        className="reveal mt-28 border-t border-ink-800 pt-14"
+      >
+        <h2
+          id="features"
+          className="text-xs font-medium uppercase tracking-wider text-accent"
+        >
+          What you get
+        </h2>
+        <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature) => (
+            <li
+              key={feature.title}
+              className="min-w-0 rounded-xl border border-ink-800 bg-ink-900/40 p-5 transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              <h3 className="text-base font-medium text-ink-200">
+                {feature.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-400">
+                {feature.body}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* ------------------------------------------------------- personas */}
+      <section
+        aria-labelledby="who"
+        className="reveal mt-28 border-t border-ink-800 pt-14"
+      >
+        <h2
+          id="who"
+          className="text-xs font-medium uppercase tracking-wider text-accent"
+        >
+          Who it&rsquo;s for
+        </h2>
+        <ul className="mt-8 grid gap-8 sm:grid-cols-3">
+          {PERSONAS.map((persona) => (
+            <li key={persona.title} className="min-w-0">
+              <h3 className="text-lg font-medium text-ink-200">
+                {persona.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-400">
+                {persona.body}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* --------------------------------------------------------- pricing */}
+      <section
+        aria-labelledby="pricing"
+        className="reveal mt-28 border-t border-ink-800 pt-14"
+      >
+        <h2
+          id="pricing"
+          className="text-xs font-medium uppercase tracking-wider text-accent"
+        >
+          Pricing
+        </h2>
+        <div className="mt-8 max-w-xl rounded-2xl border border-ink-800 bg-ink-900/50 p-6">
+          <p className="text-2xl font-semibold tracking-tight text-ink-200">
+            Free while in beta
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-ink-400">
+            Anonymous visitors get a few articles a day. Sign in and the limit
+            goes up and your drafts follow you across devices. No card, no
+            trial countdown.
+          </p>
+          <div className="mt-6">
+            <Link
+              href="/app"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-accent px-5 text-sm font-medium text-ink-950 transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+            >
+              Start writing
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------- faq */}
+      <section
+        aria-labelledby="faq"
+        className="reveal mt-28 border-t border-ink-800 pt-14"
+      >
+        <h2
+          id="faq"
+          className="text-xs font-medium uppercase tracking-wider text-accent"
+        >
+          Questions
+        </h2>
+        <div className="mt-8 max-w-3xl">
+          {FAQ.map((item) => (
+            <details
+              key={item.question}
+              className="group border-b border-ink-800 py-4"
+            >
+              <summary className="cursor-pointer list-none text-base font-medium text-ink-200 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 marker:content-none">
+                {item.question}
+              </summary>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-400">
+                {item.answer}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* ----------------------------------------------------------- close */}
+      <section className="reveal mt-28 rounded-2xl border border-ink-800 bg-ink-900/50 px-6 py-12 text-center">
+        <h2 className="text-balance text-2xl font-semibold tracking-tight text-ink-200 sm:text-3xl">
+          Write the next one in about a minute.
+        </h2>
+        <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-400">
+          No signup to try it. If it isn&rsquo;t better than what you&rsquo;d
+          have written, you&rsquo;ve lost a minute.
+        </p>
+        <div className="mt-7 flex justify-center">
+          <MagneticCta href="/app">Try it free →</MagneticCta>
+        </div>
+      </section>
+
+      <footer className="mt-20 flex flex-col gap-4 border-t border-ink-800 pt-8 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-ink-400">
+          Built by{" "}
+          <a
+            href="https://buitatanngoc.com"
+            className="rounded text-ink-200 underline decoration-ink-600 underline-offset-4 transition-colors hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+          >
+            Bùi Tạ Tấn Ngọc
+          </a>
+          . Need something like this for your product?
+        </p>
+        <a
+          href="mailto:tanngoc.dev@gmail.com"
+          className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-ink-700 px-5 text-sm font-medium text-ink-200 transition-colors hover:border-ink-600 hover:bg-ink-850 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+        >
+          Get in touch
+        </a>
+      </footer>
+
+      <ChatWidget />
+    </main>
   );
 }
