@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Runtime scratch written by `supabase start` — bundled, minified, and not
+    // ours. Already git-ignored; ESLint needs telling separately.
+    "supabase/.temp/**",
+    "supabase/.branches/**",
   ]),
 ]);
 
