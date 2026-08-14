@@ -7,6 +7,30 @@
 - Ship the no-auth demo first (Phase 1), layer auth + persistence later (Phase 2). Phase 1 is written so Phase 2 is additive, not a rewrite.
 - Vercel AI SDK with a provider-swappable model layer — OpenAI or Anthropic chosen by one env var.
 
+**Where this stands** (updated 2026-08-14): Phases 1–3 and Phase 4 Direction
+A (CMS publishing, all 6 tasks) are built and verified. Direction B1 (brand
+voice) is built and verified. Direction C (public API) has **Tasks 1–2 only**
+— API key management + Bearer auth middleware, no `/v1/*` route exists yet.
+
+**Next up, in order**:
+1. **Direction C, Task 3** (jobs table + Upstash QStash) — **blocked on the
+   user providing Upstash QStash credentials**; nothing to build here without
+   them. This is the piece `docs/growth-directions.md` itself calls the
+   decision that "shapes everything" for this direction (article generation
+   is too slow to be a synchronous API call).
+2. Direction C, Task 4 (`/v1/outlines`, `/v1/articles`, `/v1/jobs/:id`) —
+   `/v1/outlines` specifically does **not** need Task 3/QStash (outline
+   generation fits inside one request), so it's a viable next step even
+   before QStash credentials show up, if that's preferred over waiting.
+3. Direction C, Tasks 5–7 (SSE streaming, idempotency keys, OpenAPI spec +
+   docs) — depend on Task 4 existing first.
+4. Direction B2 (team workspaces) — deliberately last in the original
+   recommended order; rewrites the RLS policies protecting customer data, do
+   it once there's revenue to justify the risk.
+
+Full as-built detail, what's verified vs. not, and every deviation from the
+original plan: §7 below, under each phase/direction's own heading.
+
 ---
 
 ## 1. The differentiator
@@ -336,6 +360,245 @@ path (sample paste → extract → save → select → generate). The API and
 storage layers it calls were verified directly instead, which is where the
 Phase 2 grant/redirect bugs actually lived — but a browser-driven pass would
 still be the way to catch anything UI-only.
+
+#### A — CMS publishing — **all six tasks built; task 3 basic**
+
+All six tasks from `docs/growth-directions.md`'s table: Publisher interface +
+credentials table + encryption helper; connect-a-site UI, `verify()` round
+trip, disconnect; WordPress publisher + republish handling; Ghost publisher;
+publish button/target picker/status states. Task 3 (Markdown → Gutenberg) is
+done at a *basic* level, not the full 8h estimate — and it's WordPress-only
+by nature, since Ghost's own editor (Lexical) has no Gutenberg-block concept
+to convert into.
+
+- `supabase/migrations/0004_publish_targets.sql` — goes one step further than
+  `documents`/`brand_voices`: **no grant to `authenticated` at all**, not just
+  no policy (same shape as `leads`, extended). The secret has to be encrypted
+  with a server-only key before it's ever written, so a browser insert
+  couldn't produce a valid row regardless of policy — every read and write
+  goes through `lib/publish/store.ts` on the service-role client, filtering
+  `user_id` explicitly in code (the same shape `lib/quota.ts`'s `userQuota()`
+  already uses, and for the same reason: the service role bypasses RLS).
+- `lib/publish/crypto.ts` — AES-256-GCM, key from `CREDENTIALS_ENCRYPTION_KEY`
+  (32 raw bytes, base64). `iv + auth tag + ciphertext` in one base64 column.
+- `lib/publish/types.ts` + `registry.ts` — the `Publisher` interface and a
+  `MODELS`-shaped registry; a connector self-registers by importing
+  `registerPublisher` from `registry.ts` directly rather than the barrel
+  (`index.ts`), which avoids a circular import back through itself.
+- `lib/publish/wordpress.ts` — the first real connector. `verify()` does an
+  actual round trip (`GET /wp-json/wp/v2/users/me` over Basic auth with an
+  application password). `publish()` posts to `/wp-json/wp/v2/posts` (or
+  `/posts/:id` when a `remoteId` is passed in, for update-not-duplicate),
+  with `content` run through `lib/publish/gutenberg.ts` rather than raw HTML.
+- `lib/publish/gutenberg.ts` — Task 3, at a basic level: walks `marked`'s
+  block-level token list and wraps headings, paragraphs, lists, blockquotes,
+  code and rules in their native `<!-- wp:… -->` Gutenberg comments, so the
+  block editor recognizes them instead of showing one opaque "Classic"
+  block. Anything without a direct mapping (tables, raw HTML passthrough)
+  falls through to a `wp:html` block rather than being dropped. Not full
+  fidelity — nested lists inside list items aren't recursed into, for
+  instance — but real output, smoke-tested against a sample with every
+  covered block type: tags balanced, every block type present, no exceptions.
+- `lib/publish/url-safety.ts` — `verify()`/`publish()` fetch a URL the user
+  supplies, which is SSRF the moment the server has network egress the
+  browser doesn't. Blocks loopback, RFC1918 ranges, and `169.254.169.254`
+  (the cloud metadata address most SSRF payloads try first). Not a full
+  DNS-rebinding defense.
+- `app/api/publish/targets/route.ts` (+ `[id]/route.ts`, `[id]/verify/route.ts`)
+  — signed-in only, no anonymous path, same reasoning as brand voice: a
+  connected CMS credential is meant to be reused across sessions. `POST`
+  calls `verify()` **before** `store.create()` — credentials are entered once
+  and used later, so a wrong password has to surface at connect time, not
+  after an article is already written.
+- `components/generator/PublishPanel.tsx` — connect form + connected-sites
+  list with re-verify and disconnect, wired into `Studio.tsx` next to
+  `BrandVoicePanel`. Ghost shows in the picker as "coming soon" rather than
+  being omitted, since the registry already anticipates it.
+- `PublishInput` in `types.ts` was narrowed from `{ draft: Draft, ... }` to
+  `{ article: { title, markdown }, ... }` before any other code depended on
+  the original shape — a connector never needed the draft's `id`/`brief`/`seo`
+  fields, and coupling the publish seam to the storage seam's shape would
+  have been the wrong seam to premature-generalize.
+- `app/api/publish/targets/[id]/publish/route.ts` + `PublishButton.tsx` —
+  Task 6. A target/mode picker and a Publish button in `ArticleView`'s
+  toolbar next to `ExportBar`, styled to its light "paper" surface rather
+  than the rest of the app's dark one.
+- `supabase/migrations/0005_document_publications.sql` — the other half of
+  Task 4. `documents.publications`, a `jsonb` column keyed by
+  `publish_target_id` (not a single `remote_id` column — one draft can be
+  published to more than one connected site, and each needs its own remote
+  id), same "guarantees valid JSON, not the shape" treatment as
+  `brief`/`outline`/`seo` on the same table.
+  `lib/store/normalize.ts` repairs it on read the same way it repairs those,
+  dropping just the one malformed entry rather than the whole record. `Draft`
+  gained a `publications` field across both `DraftStore` implementations
+  (`local.ts`, `supabase.ts`) and `newDraft()`. `PublishButton` now sends the
+  stored `remoteId` for the selected target on every publish call, so a
+  second click on the same target is a real update, not a duplicate — button
+  label switches to "Republish" and shows "last published Xm ago" once one
+  exists. Autosave picks up the new field the same debounced way it already
+  does `seo` — no special-casing needed, it was already generic over "the
+  current draft snapshot."
+- `articleTitle()` moved out of `ExportBar.tsx` (where it was private) into
+  `lib/markdown.ts`, since `PublishButton` needed the same "read the `# `
+  line" logic `Studio.tsx` already had for export — the second caller is
+  what earned it the move, not done speculatively.
+- `lib/publish/ghost.ts` — Task 5, the connector that actually validates the
+  seam (per the original estimate's own framing). Auth is a short-lived JWT
+  hand-signed with `node:crypto`'s `createHmac` (no JWT dependency added):
+  header `{alg: "HS256", kid: <key id>}`, payload `{iat, exp: iat+300,
+  aud: "/admin/"}`, HS256 over `header.payload` with the key's hex secret.
+  `publish()` posts `?source=html` (Ghost converts HTML to its own Lexical
+  format itself — no blocks converter needed here the way WordPress needed
+  one). Republish is one call heavier than WordPress's: Ghost's update
+  contract requires the post's current `updated_at` on every `PUT` as an
+  optimistic-concurrency check, so an update does a `GET` first. `verify()`
+  hits `/ghost/api/admin/users/me/`. `PublishPanel`'s connect form now
+  branches per provider — Ghost has no username field (the Admin API Key is
+  self-contained `id:secret`), so the field hides rather than being sent
+  empty and unexplained.
+
+**Bug the build caught, not review**: `PublishPanel.tsx` and `Studio.tsx`
+first imported provider types from the `lib/publish` barrel (`index.ts`),
+which also re-exports `route-auth.ts` → `next/headers` and the credentials
+store. `next build` failed with a Client Component pulling in a
+server-only module — the same class of mistake `lib/brand-voice/store.ts`'s
+lack of a barrel avoids by construction. Fixed by importing
+`lib/publish/types` directly from both client components, matching how
+`BrandVoicePanel.tsx` imports `BrandVoice` straight from
+`lib/brand-voice/store` rather than through an index file.
+
+#### Verification pass — against a real local Postgres
+
+`npx supabase db reset --local` applied all five migrations
+(`0001`–`0005`) to a fresh local Postgres from scratch — the same "reads
+fine" trap Phase 2 and B1 both hit before, so this got run rather than
+assumed. `0005_document_publications.sql` was applied a second time via
+`npx supabase migration up --local` on top of already-seeded data, to prove
+the additive path (existing rows getting the new column via its default)
+works too, not just a from-scratch reset.
+
+`scripts/verify-publish-targets-rls.mjs` — 13 assertions with two real
+users, split into the two things actually protecting this table: the
+privilege layer (**no grant to `authenticated` at all** — both a
+signed-in-as-owner client and a signed-in-as-someone-else client get denied
+insert/select, same as an anonymous client) and the application layer (the
+service role client, scoped by explicit `.eq("user_id", …)` the way
+`lib/publish/store.ts` does it, actually isolates one user's row from
+another's — cross-user delete is a no-op, the owner's own delete works, the
+`updated_at` trigger fires, cascade-on-user-delete removes the row). Also
+confirms the stored `secret_ciphertext` never contains the plaintext secret.
+`scripts/verify-rls.mjs` (documents) and `verify-brand-voice-rls.mjs`
+re-run clean both times — 14/14 and 13/13, no regression from either the
+reset or the additive migration.
+
+`documents.publications` itself was inserted and read back against the real
+local Postgres (nested object, not a flat value) — content round-trips
+correctly (jsonb reorders keys, which is expected and not a bug, so the
+check compares values, not raw string equality — the same caveat
+`verify-brand-voice-rls.mjs` already notes for `profile`), and a row
+inserted without the column at all correctly gets the `'{}'::jsonb` default,
+which is what makes every draft written before this migration existed still
+load cleanly.
+
+`lib/publish/gutenberg.ts` was smoke-tested directly (Node's native TS
+stripping, `node file.ts`, not compiled through the app) against a sample
+covering every mapped block type — real `marked` tokenization, real output,
+not a hand-traced read-through. `lib/publish/ghost.ts`'s JWT signing got the
+same treatment: the header/payload shape, the `aud`/`exp` values, and the
+HS256 signature were independently recomputed and compared against the
+function's own output — not just read against Ghost's docs. `pnpm lint`,
+`tsc --noEmit`, and `pnpm build` all pass, including route-typegen for the
+three new dynamic segments.
+
+**Not verified**: `verify()`/`publish()` against a real WordPress or Ghost
+site (no test site available this pass for either — the REST API shapes
+were followed from each platform's own documentation, not exercised against
+a live install), and the browser click path through
+`PublishPanel`/`PublishButton`/republish (same gap `BrandVoicePanel` has —
+the API and storage layers were verified directly instead, which is where
+the real bugs have lived in every phase so far).
+
+#### C — Public API — **tasks 1–2 built (key management + bearer auth); no `/v1` routes yet**
+
+Scoped deliberately: `docs/growth-directions.md` calls Task 3 (jobs table +
+QStash) the piece that "shapes everything" for this direction, and it needs
+an external service (Upstash QStash) this pass had no credentials for. Built
+the two tasks that don't depend on it — everything an actual `/v1/*` route
+(Task 4, not built) will need to authenticate against once it exists.
+
+- `supabase/migrations/0006_api_keys.sql` — same "no grant to `authenticated`
+  at all" shape as `publish_targets`, for a related but distinct reason:
+  `key_hash` is the point of the table, and there's no browser-side reason to
+  read even a hash back. Scoped to `user_id`, not `workspace_id`, for the
+  same reason `brand_voices` is — repeated here rather than re-litigated.
+  `key_hash` gets a **unique index**: it's the column the auth path looks up
+  by on every request across all users, not just a per-owner list.
+- `lib/api-keys/crypto.ts` — `blw_live_<24 random bytes, base64url>`. Only
+  the first 8 characters of the secret are ever stored in the clear (as
+  `prefix`, for identifying a key in a list); the rest exists only as a
+  SHA-256 hash. Deliberately one-way, unlike `publish_targets`' AES-GCM
+  encryption — this app never needs the plaintext key back after issuing it,
+  only to check whether a presented key matches, which a hash comparison
+  already answers, and a hash needs no `CREDENTIALS_ENCRYPTION_KEY`-style
+  server secret to exist at all.
+- `lib/api-keys/store.ts` — `list`/`create`/`revoke`, all `user_id`-scoped
+  like `lib/publish/store.ts`. Plus `resolveApiKey()`, a free function rather
+  than a store method: it looks up by hash *across every user*, because
+  that's the whole point — auth doesn't know the user until the key
+  resolves one. Revoke sets `revoked_at`, never deletes, so usage history
+  and "what could a leaked key have done, and until when" both survive.
+- `lib/rate-limit.ts` — `checkRateLimit()` gained an optional `identifier`
+  override (defaults to the existing IP-based behavior, so every existing
+  caller is unaffected). API-key quota is keyed by the key's own id, not the
+  caller's IP — the entire point of an API key is working from any IP, so an
+  IP-keyed limit would be trivially bypassed by rotating IPs, and a
+  legitimate shared IP (several integrations behind one NAT/proxy) would
+  wrongly share one budget.
+- `lib/api-keys/auth.ts` — `apiKeyGuard()`, the middleware Task 4's `/v1/*`
+  routes will call first, the same way every UI generation route starts at
+  `guard()`. Error shape is `{ error: { code, message } }`, not `guard()`'s
+  `{ error: string }` — `docs/growth-directions.md`'s own "API surface
+  rules" ask for a stable machine-readable `code` on a surface other
+  people's code parses, which the UI's own routes never needed.
+- `app/api/keys/` + `ApiKeysPanel.tsx` — the key-management dashboard (Task
+  1's other half), session-cookie-authenticated (`requireApiKeyManagementUser`,
+  same shape as `requirePublishUser`) — **not** to be confused with
+  `apiKeyGuard`, which authenticates the public API itself with a bearer
+  key. The plaintext secret is returned once, at creation, in the `POST`
+  response body only — there is no endpoint that can produce it again.
+
+#### Verification pass — against a real local Postgres
+
+`npx supabase migration up --local` applied `0006_api_keys.sql` on top of
+the existing local stack (documents/brand_voices/publish_targets data left
+in place). `scripts/verify-api-keys-rls.mjs` — new, 14 assertions with two
+real users: the same two-layer split as `publish_targets`' script (no grant
+to `authenticated` at all, including a second signed-in identity, plus
+anonymous; then user-scoped isolation entirely on the service-role client —
+cross-user revoke is a no-op, the owner's own revoke works, a
+double-revoke doesn't clobber the original `revoked_at`, cascade-on-delete
+removes the row). Also exercises the exact query shapes the app's own code
+uses rather than approximations: the `key_hash` unique index rejecting a
+duplicate, `resolveApiKey()`'s own lookup finding the right user for a valid
+key and correctly failing to find a revoked one. `scripts/verify-rls.mjs`,
+`verify-brand-voice-rls.mjs` and `verify-publish-targets-rls.mjs` all
+re-run clean afterward — 14/14, 13/13, 13/13, no regression.
+
+The Bearer-header regex `apiKeyGuard()` parses with was exercised directly
+against a table of real inputs (correct scheme, wrong scheme, lowercase
+scheme, missing header, extra whitespace, a malformed multi-word token) —
+every case resolved the way the auth logic depends on it resolving,
+including safely rejecting rather than partially matching a malformed
+header. `pnpm lint`, `tsc --noEmit`, and `pnpm build` all pass, including
+route-typegen for the two new dynamic/list routes.
+
+**Not verified**: an actual authenticated HTTP round trip through
+`/api/keys` with a real session cookie (same class of gap every other
+phase's UI click-path has — the store/auth logic underneath was verified
+directly instead), and — because there is no `/v1/*` route yet —
+`apiKeyGuard()` has never been exercised end-to-end against a real incoming
+request either, only against the table of header strings above.
 
 ---
 

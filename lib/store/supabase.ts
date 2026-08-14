@@ -4,15 +4,16 @@ import {
   normalizeArticle,
   normalizeBrief,
   normalizeOutline,
+  normalizePublications,
   normalizeSeo,
   normalizeTimestamp,
 } from "./normalize";
 
 /**
- * Deliberately loose: `brief`, `outline` and `seo` are `jsonb` columns, so
- * Postgres guarantees they are valid JSON and nothing about their shape.
- * Typing them as the domain types here would be a claim the database does not
- * back — `normalize` is what makes it true.
+ * Deliberately loose: `brief`, `outline`, `seo` and `publications` are
+ * `jsonb` columns, so Postgres guarantees they are valid JSON and nothing
+ * about their shape. Typing them as the domain types here would be a claim
+ * the database does not back — `normalize` is what makes it true.
  */
 type DocumentRow = {
   id: string;
@@ -22,9 +23,11 @@ type DocumentRow = {
   outline: unknown;
   article: unknown;
   seo: unknown;
+  publications: unknown;
 };
 
-const COLUMNS = "id, created_at, updated_at, brief, outline, article, seo";
+const COLUMNS =
+  "id, created_at, updated_at, brief, outline, article, seo, publications";
 
 function toDraft(row: DocumentRow): Draft {
   return {
@@ -35,6 +38,7 @@ function toDraft(row: DocumentRow): Draft {
     outline: normalizeOutline(row.outline),
     article: normalizeArticle(row.article),
     seo: normalizeSeo(row.seo),
+    publications: normalizePublications(row.publications),
   };
 }
 
@@ -84,6 +88,7 @@ export function createSupabaseDraftStore(
           outline: draft.outline,
           article: draft.article,
           seo: draft.seo,
+          publications: draft.publications,
         },
         { onConflict: "id" },
       );

@@ -3,6 +3,7 @@ import {
   normalizeArticle,
   normalizeBrief,
   normalizeOutline,
+  normalizePublications,
   normalizeSeo,
   normalizeTimestamp,
 } from "./normalize";
@@ -32,6 +33,7 @@ function toDraft(raw: unknown): Draft | null {
     outline: normalizeOutline(row.outline),
     article: normalizeArticle(row.article),
     seo: normalizeSeo(row.seo),
+    publications: normalizePublications(row.publications),
   };
 }
 

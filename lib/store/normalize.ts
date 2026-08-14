@@ -9,6 +9,7 @@ import {
   type Outline,
   type SeoMeta,
 } from "@/lib/ai/schemas";
+import type { DocumentPublication } from "./index";
 
 /**
  * Stored drafts are untrusted input.
@@ -65,6 +66,34 @@ const StoredSeoSchema = z
   })
   .nullable()
   .catch(null);
+
+const StoredPublicationSchema = z.object({
+  remoteId: z.string().catch(""),
+  url: z.string().catch(""),
+  mode: z.enum(["draft", "publish"]).catch("draft"),
+  publishedAt: z.number().catch(0),
+});
+
+/**
+ * Absent on any draft saved before republish tracking shipped — an empty
+ * record falls back the same way `keywords` and `brandVoice` do elsewhere in
+ * this file rather than crashing whatever reads `draft.publications[id]`.
+ * A single malformed entry drops just that key, not the whole record.
+ */
+const StoredPublicationsSchema = z
+  .record(z.string(), StoredPublicationSchema.nullable().catch(null))
+  .catch({});
+
+export function normalizePublications(
+  value: unknown,
+): Record<string, DocumentPublication> {
+  const parsed = StoredPublicationsSchema.parse(value ?? {});
+  const result: Record<string, DocumentPublication> = {};
+  for (const [key, publication] of Object.entries(parsed)) {
+    if (publication) result[key] = publication;
+  }
+  return result;
+}
 
 export function normalizeBrief(value: unknown): Brief {
   return StoredBriefSchema.parse(value);

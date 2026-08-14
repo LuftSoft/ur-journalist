@@ -1,4 +1,13 @@
 import type { Brief, Outline, SeoMeta } from "@/lib/ai/schemas";
+import type { PublishMode } from "@/lib/publish/types";
+
+/** Where a draft was last published to one connected site. */
+export type DocumentPublication = {
+  remoteId: string;
+  url: string;
+  mode: PublishMode;
+  publishedAt: number;
+};
 
 export type Draft = {
   id: string;
@@ -8,6 +17,8 @@ export type Draft = {
   outline: Outline | null;
   article: string;
   seo: SeoMeta | null;
+  /** Keyed by publish_target_id — a draft can be republished to more than one site. */
+  publications: Record<string, DocumentPublication>;
 };
 
 /**
@@ -38,5 +49,6 @@ export function newDraft(brief: Brief): Draft {
     outline: null,
     article: "",
     seo: null,
+    publications: {},
   };
 }

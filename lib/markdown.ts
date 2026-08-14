@@ -68,6 +68,12 @@ export function downloadFile(
   URL.revokeObjectURL(url);
 }
 
+/** The article's own "# Title" line — used wherever a title is needed apart from the body. */
+export function articleTitle(markdown: string): string {
+  const match = markdown.match(/^#\s+(.+)$/m);
+  return match?.[1]?.trim() ?? "article";
+}
+
 export function slugify(input: string): string {
   return input
     .normalize("NFD")

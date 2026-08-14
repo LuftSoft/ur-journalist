@@ -3,12 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { SeoMeta } from "@/lib/ai/schemas";
-import { downloadFile, slugify } from "@/lib/markdown";
-
-function articleTitle(markdown: string): string {
-  const match = markdown.match(/^#\s+(.+)$/m);
-  return match?.[1]?.trim() ?? "article";
-}
+import { articleTitle, downloadFile, slugify } from "@/lib/markdown";
 
 async function toHtmlDocument(markdown: string, title: string) {
   // marked is only needed the moment someone exports HTML, so it stays out of

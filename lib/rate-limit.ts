@@ -25,6 +25,12 @@ export function chatLimit(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 20;
 }
 
+/** Per-key, not per-IP — the whole reason an API key exists is to be usable from any caller's IP. */
+export function apiKeyLimit(): number {
+  const parsed = Number.parseInt(process.env.RATE_LIMIT_PER_DAY_API_KEY ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 100;
+}
+
 // One Ratelimit per namespace+limit. Building these per request would defeat
 // their own caching and open a new Redis client every time.
 const limiters = new Map<string, Ratelimit>();
@@ -95,12 +101,15 @@ export function clientIp(req: Request): string {
 
 export async function checkRateLimit(
   req: Request,
-  options: RateLimitOptions,
+  options: RateLimitOptions & {
+    /** Overrides the IP as the budget's identity — e.g. an API key id, so a script hammering the public API can't be outrun by rotating IPs, and a shared IP (several callers behind one NAT) doesn't share one budget. */
+    identifier?: string;
+  },
 ): Promise<RateLimitResult> {
-  const ip = clientIp(req);
+  const id = options.identifier ?? clientIp(req);
   const limiter = upstashLimiter(options);
-  if (!limiter) return memoryLimiter(`${options.namespace}:${ip}`, options.limit);
+  if (!limiter) return memoryLimiter(`${options.namespace}:${id}`, options.limit);
 
-  const { success, limit, remaining, reset } = await limiter.limit(ip);
+  const { success, limit, remaining, reset } = await limiter.limit(id);
   return { success, limit, remaining, reset };
 }

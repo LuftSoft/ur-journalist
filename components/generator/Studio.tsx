@@ -2,13 +2,18 @@
 
 import { useObject } from "@ai-sdk/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiKeysPanel } from "@/components/generator/ApiKeysPanel";
 import { ArticleView } from "@/components/generator/ArticleView";
 import { BrandVoicePanel } from "@/components/generator/BrandVoicePanel";
 import { DraftList } from "@/components/generator/DraftList";
 import { ExportBar } from "@/components/generator/ExportBar";
 import { OutlineEditor } from "@/components/generator/OutlineEditor";
+import { PublishButton } from "@/components/generator/PublishButton";
+import { PublishPanel, type PublishTargetView } from "@/components/generator/PublishPanel";
 import { SeoPanel } from "@/components/generator/SeoPanel";
 import { TopicForm } from "@/components/generator/TopicForm";
+import { useSession } from "@/components/auth/SessionProvider";
+import type { PublishMode, PublishProvider } from "@/lib/publish/types";
 import {
   DEFAULT_BRIEF,
   OutlineSchema,
@@ -17,10 +22,11 @@ import {
   type Outline,
   type SeoMeta,
 } from "@/lib/ai/schemas";
+import type { ApiKey } from "@/lib/api-keys/store";
 import type { BrandVoice } from "@/lib/brand-voice/store";
 import { useBrandVoiceStore } from "@/lib/brand-voice/use-brand-voice-store";
-import { replaceSection } from "@/lib/markdown";
-import { newDraft, type Draft } from "@/lib/store";
+import { articleTitle, replaceSection } from "@/lib/markdown";
+import { newDraft, type Draft, type DocumentPublication } from "@/lib/store";
 import { useDraftStore } from "@/lib/store/use-draft-store";
 import { useTextStream } from "@/lib/use-text-stream";
 
@@ -73,6 +79,9 @@ export function Studio() {
   const [seoLoading, setSeoLoading] = useState(false);
   const [seoError, setSeoError] = useState<string | null>(null);
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
+  const [publications, setPublications] = useState<
+    Record<string, DocumentPublication>
+  >({});
 
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -86,6 +95,10 @@ export function Studio() {
   );
   const { store: brandVoiceStore, isRemote: brandVoiceRemote } =
     useBrandVoiceStore();
+
+  const { user } = useSession();
+  const [publishTargets, setPublishTargets] = useState<PublishTargetView[]>([]);
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
 
   // Set whenever a draft is created or opened, which always precedes any read.
   // Not seeded with Date.now(): that would be impure work during render.
@@ -122,6 +135,7 @@ export function Studio() {
           outline,
           article,
           seo,
+          publications,
         }
       : null;
   });
@@ -154,6 +168,112 @@ export function Studio() {
       cancelled = true;
     };
   }, [brandVoiceStore]);
+
+  // Publish targets have no local implementation at all — publish_targets
+  // grants `authenticated` nothing (see the migration), so every read and
+  // write goes through /api/publish/targets. Loads on sign in/out the same
+  // way the brand-voice list does.
+  useEffect(() => {
+    let cancelled = false;
+    const pending = user
+      ? fetch("/api/publish/targets").then((response) =>
+          response.ok ? response.json() : { targets: [] },
+        )
+      : Promise.resolve({ targets: [] });
+    pending
+      .then((payload: { targets?: PublishTargetView[] }) => {
+        if (!cancelled) setPublishTargets(payload.targets ?? []);
+      })
+      .catch(() => {
+        // Non-critical: the panel just shows an empty list.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  async function connectPublishTarget(input: {
+    provider: PublishProvider;
+    name: string;
+    siteUrl: string;
+    username: string;
+    secret: string;
+  }) {
+    const response = await fetch("/api/publish/targets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    setPublishTargets((current) => [payload as PublishTargetView, ...current]);
+  }
+
+  async function disconnectPublishTarget(id: string) {
+    const response = await fetch(`/api/publish/targets/${id}`, { method: "DELETE" });
+    if (!response.ok) throw new Error("Could not disconnect the site.");
+    setPublishTargets((current) => current.filter((target) => target.id !== id));
+  }
+
+  async function reverifyPublishTarget(id: string) {
+    const response = await fetch(`/api/publish/targets/${id}/verify`, {
+      method: "POST",
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    setPublishTargets((current) =>
+      current.map((target) =>
+        target.id === id
+          ? {
+              ...target,
+              lastVerifiedAt: payload.verified ? (payload.lastVerifiedAt ?? Date.now()) : target.lastVerifiedAt,
+              lastVerifyError: payload.verified ? null : (payload.error ?? "Verification failed."),
+            }
+          : target,
+      ),
+    );
+  }
+
+  // Same shape as the publish-targets effect above, for the same reason:
+  // api_keys grants `authenticated` nothing (see 0006_api_keys.sql), so
+  // every read goes through /api/keys.
+  useEffect(() => {
+    let cancelled = false;
+    const pending = user
+      ? fetch("/api/keys").then((response) => (response.ok ? response.json() : { keys: [] }))
+      : Promise.resolve({ keys: [] });
+    pending
+      .then((payload: { keys?: ApiKey[] }) => {
+        if (!cancelled) setApiKeys(payload.keys ?? []);
+      })
+      .catch(() => {
+        // Non-critical: the panel just shows an empty list.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  async function createApiKey(name: string): Promise<{ secret: string }> {
+    const response = await fetch("/api/keys", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    const { secret, ...key } = payload as ApiKey & { secret: string };
+    setApiKeys((current) => [key as ApiKey, ...current]);
+    return { secret };
+  }
+
+  async function revokeApiKey(id: string) {
+    const response = await fetch(`/api/keys/${id}`, { method: "DELETE" });
+    if (!response.ok) throw new Error("Could not revoke the key.");
+    setApiKeys((current) =>
+      current.map((key) => (key.id === id ? { ...key, revokedAt: Date.now() } : key)),
+    );
+  }
 
   function selectBrandVoice(voice: BrandVoice | null) {
     setActiveBrandVoiceId(voice?.id ?? null);
@@ -230,7 +350,7 @@ export function Studio() {
     }, AUTOSAVE_DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, [activeId, busy, outline, article, seo, brief, store]);
+  }, [activeId, busy, outline, article, seo, brief, publications, store]);
 
   // Signing in is usually something people do *because* they just wrote
   // something worth keeping. Carry the open draft into the account store rather
@@ -264,9 +384,24 @@ export function Studio() {
     setArticle("");
     setSeo(null);
     setSeoError(null);
+    setPublications({});
     startNewDraft(brief);
     setStep("outline");
     outlineStream.submit(brief);
+  }
+
+  /** Publish succeeded — record where the article now lives so a second
+   * click on the same target updates that post instead of duplicating it.
+   * Persists on the next autosave tick, same as every other draft field. */
+  function recordPublication(
+    targetId: string,
+    result: { remoteId: string; url: string },
+    mode: PublishMode,
+  ) {
+    setPublications((current) => ({
+      ...current,
+      [targetId]: { ...result, mode, publishedAt: Date.now() },
+    }));
   }
 
   async function writeArticle() {
@@ -324,6 +459,7 @@ export function Studio() {
     setArticle("");
     setSeo(null);
     setSeoError(null);
+    setPublications({});
     setStep("brief");
   }
 
@@ -356,6 +492,7 @@ export function Studio() {
       setOutline(draft.outline);
       setArticle(draft.article);
       setSeo(draft.seo);
+      setPublications(draft.publications);
       setStep(draft.article ? "article" : draft.outline ? "outline" : "brief");
     } catch (caught) {
       setStoreError(
@@ -417,6 +554,15 @@ export function Studio() {
           isRemote={brandVoiceRemote}
         />
 
+        <PublishPanel
+          targets={publishTargets}
+          onConnect={connectPublishTarget}
+          onDisconnect={disconnectPublishTarget}
+          onReverify={reverifyPublishTarget}
+        />
+
+        <ApiKeysPanel keys={apiKeys} onCreate={createApiKey} onRevoke={revokeApiKey} />
+
         {streamError ? (
           <p
             role="alert"
@@ -475,11 +621,21 @@ export function Studio() {
             regeneratingIndex={regeneratingIndex}
             onRegenerate={regenerateSection}
             toolbar={
-              <ExportBar
-                markdown={article}
-                seo={seo}
-                disabled={!article || articleStream.isStreaming}
-              />
+              <>
+                <PublishButton
+                  targets={publishTargets}
+                  title={articleTitle(article)}
+                  markdown={article}
+                  publications={publications}
+                  onPublished={recordPublication}
+                  disabled={!article || articleStream.isStreaming}
+                />
+                <ExportBar
+                  markdown={article}
+                  seo={seo}
+                  disabled={!article || articleStream.isStreaming}
+                />
+              </>
             }
           />
         ) : (
