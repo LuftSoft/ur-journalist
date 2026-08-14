@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  BrandVoiceProfileSchema,
   DEFAULT_BRIEF,
   LANGUAGES,
   LENGTHS,
@@ -32,6 +33,9 @@ const StoredBriefSchema = z
     length: z.enum(LENGTHS).catch("medium"),
     language: z.enum(LANGUAGES).catch("en"),
     keywords: z.array(z.string()).max(10).catch([]),
+    // Absent on any draft saved before brand voice shipped — catch(null)
+    // handles both that and a profile that fails validation.
+    brandVoice: BrandVoiceProfileSchema.nullable().catch(null),
   })
   .catch(DEFAULT_BRIEF);
 

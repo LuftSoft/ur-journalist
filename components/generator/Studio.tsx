@@ -3,6 +3,7 @@
 import { useObject } from "@ai-sdk/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArticleView } from "@/components/generator/ArticleView";
+import { BrandVoicePanel } from "@/components/generator/BrandVoicePanel";
 import { DraftList } from "@/components/generator/DraftList";
 import { ExportBar } from "@/components/generator/ExportBar";
 import { OutlineEditor } from "@/components/generator/OutlineEditor";
@@ -12,9 +13,12 @@ import {
   DEFAULT_BRIEF,
   OutlineSchema,
   type Brief,
+  type BrandVoiceProfile,
   type Outline,
   type SeoMeta,
 } from "@/lib/ai/schemas";
+import type { BrandVoice } from "@/lib/brand-voice/store";
+import { useBrandVoiceStore } from "@/lib/brand-voice/use-brand-voice-store";
 import { replaceSection } from "@/lib/markdown";
 import { newDraft, type Draft } from "@/lib/store";
 import { useDraftStore } from "@/lib/store/use-draft-store";
@@ -76,6 +80,13 @@ export function Studio() {
 
   const { store, isRemote } = useDraftStore();
 
+  const [brandVoices, setBrandVoices] = useState<BrandVoice[]>([]);
+  const [activeBrandVoiceId, setActiveBrandVoiceId] = useState<string | null>(
+    null,
+  );
+  const { store: brandVoiceStore, isRemote: brandVoiceRemote } =
+    useBrandVoiceStore();
+
   // Set whenever a draft is created or opened, which always precedes any read.
   // Not seeded with Date.now(): that would be impure work during render.
   const createdAtRef = useRef(0);
@@ -123,6 +134,58 @@ export function Studio() {
       setStoreError(describeError(caught, "Could not load drafts."));
     }
   }, [store]);
+
+  // Same load-on-identity-change shape as the drafts effect below: fires on
+  // sign in/out. When signed out there's no store to list from, so it
+  // resolves to empty — still through a .then, never a synchronous setState
+  // in the effect body, to avoid cascading renders.
+  useEffect(() => {
+    let cancelled = false;
+    const pending = brandVoiceStore ? brandVoiceStore.list() : Promise.resolve([]);
+    pending
+      .then((list) => {
+        if (!cancelled) setBrandVoices(list);
+      })
+      .catch(() => {
+        // Non-critical: the picker just shows nothing to choose from. The
+        // draft store's own error banner is enough UI noise for one sign-in.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [brandVoiceStore]);
+
+  function selectBrandVoice(voice: BrandVoice | null) {
+    setActiveBrandVoiceId(voice?.id ?? null);
+    setBrief((current) => ({ ...current, brandVoice: voice?.profile ?? null }));
+  }
+
+  async function extractBrandVoice(samples: string[]): Promise<BrandVoiceProfile> {
+    const response = await fetch("/api/brand-voice", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ samples }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    return payload as BrandVoiceProfile;
+  }
+
+  async function saveBrandVoice(voice: {
+    id: string;
+    name: string;
+    profile: BrandVoiceProfile;
+  }): Promise<void> {
+    if (!brandVoiceStore) throw new Error("Sign in to save a brand voice.");
+    await brandVoiceStore.save(voice);
+    setBrandVoices(await brandVoiceStore.list());
+  }
+
+  async function deleteBrandVoice(id: string): Promise<void> {
+    if (!brandVoiceStore) return;
+    await brandVoiceStore.remove(id);
+    setBrandVoices(await brandVoiceStore.list());
+  }
 
   // Load the list whenever the store identity changes — that is, on sign in and
   // sign out. Cancellation matters here: signing out mid-fetch must not paint
@@ -267,6 +330,7 @@ export function Studio() {
   function restart() {
     resetWorkspace();
     setActiveId(null);
+    setActiveBrandVoiceId(null);
     setBrief(DEFAULT_BRIEF);
   }
 
@@ -278,6 +342,17 @@ export function Studio() {
       createdAtRef.current = draft.createdAt;
       setActiveId(draft.id);
       setBrief(draft.brief);
+      // Best-effort only: the draft carries the full profile it needs
+      // regardless, this just decides which row (if any) shows as selected.
+      setActiveBrandVoiceId(
+        draft.brief.brandVoice
+          ? (brandVoices.find(
+              (voice) =>
+                JSON.stringify(voice.profile) ===
+                JSON.stringify(draft.brief.brandVoice),
+            )?.id ?? null)
+          : null,
+      );
       setOutline(draft.outline);
       setArticle(draft.article);
       setSeo(draft.seo);
@@ -331,6 +406,16 @@ export function Studio() {
             disabled={articleStream.isStreaming}
           />
         </section>
+
+        <BrandVoicePanel
+          voices={brandVoices}
+          activeId={activeBrandVoiceId}
+          onSelect={selectBrandVoice}
+          onExtract={extractBrandVoice}
+          onSave={saveBrandVoice}
+          onDelete={deleteBrandVoice}
+          isRemote={brandVoiceRemote}
+        />
 
         {streamError ? (
           <p

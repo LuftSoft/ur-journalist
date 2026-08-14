@@ -1,10 +1,48 @@
-import type { Brief, Language, Outline } from "./schemas";
+import type { Brief, BrandVoiceProfile, Language, Outline, VoicePerson } from "./schemas";
 import { WORD_TARGETS } from "./schemas";
 
 const LANGUAGE_NAME: Record<Language, string> = {
   vi: "Vietnamese",
   en: "English",
 };
+
+const PERSON_DESCRIPTION: Record<VoicePerson, string> = {
+  "first-singular": "first person singular (I, my)",
+  "first-plural": "first person plural (we, our)",
+  second: "second person (you, your)",
+  third: "third person (they/it, no direct address)",
+};
+
+/**
+ * Rendered once and folded into every route that already carries a `Brief`
+ * (outline/article/section/seo), so adding brand voice cost nothing beyond
+ * this function and the schema field it reads from.
+ */
+function brandVoiceContext(voice: BrandVoiceProfile | null): string {
+  if (!voice) return "";
+
+  const lines = [
+    "Brand voice — match this writer's established style as closely as the",
+    "topic allows. Treat it as a stronger instruction than generic tone advice.",
+    `- Sentence length: mostly ${voice.averageSentenceLength}`,
+    `- Point of view: ${PERSON_DESCRIPTION[voice.person]}`,
+    `- Formality: ${voice.formality}/5 (1 = very casual, 5 = very formal)`,
+  ];
+  if (voice.vocabulary.length) {
+    lines.push(`- Words and phrases they actually use: ${voice.vocabulary.join(", ")}`);
+  }
+  if (voice.bannedWords.length) {
+    lines.push(`- Never use: ${voice.bannedWords.join(", ")}`);
+  }
+  if (voice.structuralHabits.length) {
+    lines.push(`- Structural habits: ${voice.structuralHabits.join("; ")}`);
+  }
+  if (voice.exampleOpenings.length) {
+    lines.push("- How they open a piece, for calibration only (do not copy):");
+    for (const opening of voice.exampleOpenings) lines.push(`  "${opening}"`);
+  }
+  return lines.join("\n");
+}
 
 /**
  * The house style. This is where most of the perceived quality lives — the
@@ -40,6 +78,8 @@ function briefContext(brief: Brief): string {
       `Work these terms in naturally where they fit; never force them: ${brief.keywords.join(", ")}`,
     );
   }
+  const voice = brandVoiceContext(brief.brandVoice);
+  if (voice) lines.push("", voice);
   return lines.join("\n");
 }
 
@@ -158,4 +198,28 @@ export function seoUserPrompt(brief: Brief, article: string): string {
 
 Article:
 ${excerpt}`;
+}
+
+export function brandVoiceExtractionSystemPrompt(): string {
+  return `You are a writing analyst. Read the writing samples below — all from
+the same author or brand — and extract a structured style profile precise
+enough that another writer could imitate the voice convincingly.
+
+Be concrete, not generic:
+- "vocabulary" and "bannedWords" must be actual words or short phrases the
+  samples repeat, or conspicuously avoid — not generic writing advice.
+- "structuralHabits" are observable patterns ("opens with a short anecdote",
+  "uses numbered lists for steps", "ends sections with a one-line takeaway"),
+  not opinions about quality.
+- "exampleOpenings" are short excerpts, close to verbatim, taken from the
+  actual opening lines of the samples — not summaries of them.
+
+If the samples disagree with each other, describe the dominant pattern rather
+than averaging into something vague.`;
+}
+
+export function brandVoiceExtractionUserPrompt(samples: string[]): string {
+  return samples
+    .map((sample, index) => `--- Sample ${index + 1} ---\n${sample}`)
+    .join("\n\n");
 }

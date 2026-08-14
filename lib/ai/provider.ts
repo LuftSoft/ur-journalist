@@ -87,6 +87,8 @@ export const TOKEN_CAPS = {
   // Nobody needs an essay from a support widget, and short answers are the
   // ones that actually get read.
   chat: 400,
+  // A structured profile, same shape of call as outline — short and capped.
+  brandVoice: 700,
 } as const;
 
 function missingKeyReason(): string | null {

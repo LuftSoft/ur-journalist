@@ -270,13 +270,72 @@ Bug found and fixed during verification: `stream.reset()` ran immediately after 
 
 Verified: lint and build pass; landing renders; chat panel opens with focus moving to the input, Escape closes it and returns focus to the trigger; the 503 guard now displays; `robots.txt` and `sitemap.xml` generate. **Not verified**: real narrow-viewport mobile layout (the browser tooling here would not actually resize the viewport), and anything needing a live API key.
 
-### Phase 4 — Growth directions — **planned**
+### Phase 4 — Growth directions
 
 Three directions planned in depth in [`docs/growth-directions.md`](docs/growth-directions.md): CMS publishing, brand voice + team workspaces, public API.
 
 Recommended order — **CMS publish → brand voice → public API → team workspaces** — and the reasoning matters more than the list: publishing is the shortest path to revenue, brand voice is cheap and improves the thing users judge, the API needs a job queue because 30–60s generations can't be synchronous, and team workspaces go last because they rewrite the RLS policies protecting customer data.
 
 Automation (n8n / Zapier / Make) is not a separate direction — it falls out of the public API almost for free, and building it first means writing auth and job handling three times in three vendors' formats.
+
+#### B1 — Brand voice — **built, verified against a real stack**
+
+Built out of order relative to the recommendation above (CMS publishing is
+still untouched) — a deliberate choice for this pass, not a reversal of the
+priority call in `docs/growth-directions.md`.
+
+- `lib/ai/schemas.ts` — `BrandVoiceProfileSchema` (sentence length, person,
+  formality 1-5, vocabulary, banned words, structural habits, example
+  openings) and `BrandVoiceExtractRequestSchema` (3-5 pasted samples, capped
+  like every other input in this app). `BriefSchema` gained one field,
+  `brandVoice: BrandVoiceProfileSchema.nullable()`. That single addition is
+  what makes the feature nearly free everywhere else: `ArticleRequestSchema`,
+  `SectionRequestSchema` and `SeoRequestSchema` all embed `BriefSchema`
+  already, so the profile reaches every generation route with no server-side
+  DB lookup and no route-by-route wiring.
+- `lib/ai/prompts.ts` — one new `brandVoiceContext()` folded into the
+  existing `briefContext()`, so outline, article, section-rewrite and SEO
+  prompts all pick it up through the one function they already called.
+- `app/api/brand-voice/route.ts` — `generateObject` against the "fast" tier,
+  same shape as the SEO route. Structured profile, not a fine-tune: cheaper,
+  faster, stays legible and editable, no training lock-in.
+- `supabase/migrations/0003_brand_voices.sql` + `lib/brand-voice/store.ts` —
+  one row per saved voice, scoped to `user_id` (not `workspace_id`; B2 hasn't
+  been built, and bolting on a column a table like this would only repeat
+  B2's own nullable-then-backfill migration dance early for no reason).
+  Signed-in only, deliberately — no localStorage fallback the way drafts
+  have one, because a voice that lives in one browser until it's cleared
+  doesn't serve the "reuse it across sessions" job it exists for.
+- `components/generator/BrandVoicePanel.tsx` — paste samples → extract →
+  edit every field → save/name → pick from a list, wired into `Studio.tsx`
+  next to the brief. The profile is shown and editable before *and* after
+  saving, on purpose: a user who can see and correct "banned words: leverage,
+  delve" trusts the output more than an opaque "voice trained ✓".
+
+Verified for real, not just built:
+- `pnpm lint` and `pnpm build` pass (TypeScript included).
+- Extraction called against a live Gemini key with three pasted Vietnamese
+  samples — correct structured output, no truncation, formality and person
+  matched what a human would read off the samples.
+- That extracted profile round-tripped through `/api/outline` and
+  `/api/article` against the same live key: the resulting outline and
+  article opened with a first-person anecdote, matching the "opens with a
+  personal anecdote" habit and first-singular person the extraction found —
+  the prompt injection actually changes the output, not just accepted
+  silently.
+- `supabase/migrations/0003_brand_voices.sql` applied to a real local
+  Supabase Postgres (not just read for syntax) and
+  `scripts/verify-brand-voice-rls.mjs` — 13 assertions with two real users:
+  owner insert/read/upsert/delete, forged `user_id` insert rejected,
+  cross-user read/list/update/delete all blocked, `updated_at` trigger fires,
+  cascade on user delete. The existing `scripts/verify-rls.mjs` (documents +
+  generation_events) re-run clean afterward — 14/14, no regression.
+
+Not verified: the `BrandVoicePanel` UI itself through a real browser click
+path (sample paste → extract → save → select → generate). The API and
+storage layers it calls were verified directly instead, which is where the
+Phase 2 grant/redirect bugs actually lived — but a browser-driven pass would
+still be the way to catch anything UI-only.
 
 ---
 
