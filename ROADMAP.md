@@ -7,24 +7,25 @@
 - Ship the no-auth demo first (Phase 1), layer auth + persistence later (Phase 2). Phase 1 is written so Phase 2 is additive, not a rewrite.
 - Vercel AI SDK with a provider-swappable model layer — OpenAI or Anthropic chosen by one env var.
 
-**Where this stands** (updated 2026-08-14): Phases 1–3 and Phase 4 Direction
+**Where this stands** (updated 2026-08-17): Phases 1–3 and Phase 4 Direction
 A (CMS publishing, all 6 tasks) are built and verified. Direction B1 (brand
-voice) is built and verified. Direction C (public API) has **Tasks 1–2 only**
-— API key management + Bearer auth middleware, no `/v1/*` route exists yet.
+voice) is built and verified. Direction C (public API): Tasks 1–2 (key
+management + Bearer auth) are built and verified, and **Task 4 now has its
+first route** — `POST /v1/outlines`, built and verified end to end against a
+real dev server and a real model call. `/v1/articles` and `/v1/jobs/:id`
+still don't exist — both need Task 3's job queue first.
 
 **Next up, in order**:
 1. **Direction C, Task 3** (jobs table + Upstash QStash) — **blocked on the
    user providing Upstash QStash credentials**; nothing to build here without
    them. This is the piece `docs/growth-directions.md` itself calls the
    decision that "shapes everything" for this direction (article generation
-   is too slow to be a synchronous API call).
-2. Direction C, Task 4 (`/v1/outlines`, `/v1/articles`, `/v1/jobs/:id`) —
-   `/v1/outlines` specifically does **not** need Task 3/QStash (outline
-   generation fits inside one request), so it's a viable next step even
-   before QStash credentials show up, if that's preferred over waiting.
-3. Direction C, Tasks 5–7 (SSE streaming, idempotency keys, OpenAPI spec +
-   docs) — depend on Task 4 existing first.
-4. Direction B2 (team workspaces) — deliberately last in the original
+   is too slow to be a synchronous API call). Needed before `/v1/articles`
+   and `/v1/jobs/:id` (the rest of Task 4) can exist.
+2. Direction C, Tasks 5–7 (SSE streaming, idempotency keys, OpenAPI spec +
+   docs) — depend on the rest of Task 4 (`/v1/articles`, `/v1/jobs/:id`)
+   existing first, so also gated on Task 3/QStash.
+3. Direction B2 (team workspaces) — deliberately last in the original
    recommended order; rewrites the RLS policies protecting customer data, do
    it once there's revenue to justify the risk.
 
@@ -519,7 +520,7 @@ a live install), and the browser click path through
 the API and storage layers were verified directly instead, which is where
 the real bugs have lived in every phase so far).
 
-#### C — Public API — **tasks 1–2 built (key management + bearer auth); no `/v1` routes yet**
+#### C — Public API — **tasks 1–2 built (key management + bearer auth); `/v1/outlines` built and verified, rest of Task 4 blocked on Task 3**
 
 Scoped deliberately: `docs/growth-directions.md` calls Task 3 (jobs table +
 QStash) the piece that "shapes everything" for this direction, and it needs
@@ -567,6 +568,26 @@ the two tasks that don't depend on it — everything an actual `/v1/*` route
   `apiKeyGuard`, which authenticates the public API itself with a bearer
   key. The plaintext secret is returned once, at creation, in the `POST`
   response body only — there is no endpoint that can produce it again.
+- `app/api/v1/outlines/route.ts` — Task 4's first route, and the only one of
+  the three (`/v1/outlines`, `/v1/articles`, `/v1/jobs/:id`) that doesn't
+  need Task 3's job queue: `docs/growth-directions.md` calls out outline
+  generation as cheap enough to "fit comfortably inside a request," so this
+  stays a plain synchronous POST rather than the 202-and-poll shape
+  `/v1/articles` will need. Body is a `Brief` (`lib/ai/schemas.ts`) sent
+  directly — identical to what the internal `/api/outline` route takes, so
+  one outline prompt/schema pair serves both surfaces with nothing to keep
+  in sync. Uses `generateObject`, not `streamObject`: a public API client
+  wants one JSON response, not a token stream tied to a browser session.
+  Error shape follows `apiKeyGuard`'s `{ error: { code, message } }`
+  convention throughout, including a `generation_failed` (502) branch that
+  swallows the provider's own error text — `docs/growth-directions.md`'s API
+  surface rules call out verbatim provider errors by name as something to
+  never leak, since they change without notice and can contain prompt text.
+  Deliberately does **not** call `lib/quota.ts`'s `recordUsage()` — that
+  writes to `generation_events`, which is what `/api/outline`'s per-user *UI*
+  quota counts against, and `apiKeyGuard`'s own doc comment already commits
+  to keeping the API-key budget and the signed-in browser budget from
+  sharing a counter in either direction.
 
 #### Verification pass — against a real local Postgres
 
@@ -593,12 +614,47 @@ including safely rejecting rather than partially matching a malformed
 header. `pnpm lint`, `tsc --noEmit`, and `pnpm build` all pass, including
 route-typegen for the two new dynamic/list routes.
 
-**Not verified**: an actual authenticated HTTP round trip through
-`/api/keys` with a real session cookie (same class of gap every other
-phase's UI click-path has — the store/auth logic underneath was verified
-directly instead), and — because there is no `/v1/*` route yet —
-`apiKeyGuard()` has never been exercised end-to-end against a real incoming
-request either, only against the table of header strings above.
+**Not verified** as of the pass above: an actual authenticated HTTP round
+trip through `/api/keys` with a real session cookie (same class of gap every
+other phase's UI click-path has), and `apiKeyGuard()` had never been
+exercised against a real incoming request, only the table of header strings.
+The second gap is closed by the pass below.
+
+#### Verification pass — `POST /v1/outlines` against a real dev server and a real model call
+
+Unlike every other verification pass so far, this one ran through the actual
+HTTP stack rather than calling library functions directly — `apiKeyGuard()`
+had specifically never been exercised end-to-end, and this is the route that
+finally does it. `npx supabase db reset --local` applied all six migrations
+to a fresh Postgres, `pnpm dev` ran for real, and a new
+`scripts/verify-outlines-v1.mjs` drove `fetch()` against
+`http://localhost:3000/api/v1/outlines` with a real user and a real
+`api_keys` row created through the admin client — 7 assertions, all passing:
+
+- No `Authorization` header → `401` with `error.code === "unauthorized"`.
+- Malformed scheme (`Basic ...` instead of `Bearer ...`) → `401`.
+- Well-formed but unresolvable key → `401`, same code, no distinction from
+  the case above — not leaking whether a key format is merely wrong versus
+  a real key that's been revoked or never existed.
+- Valid key, brief failing `BriefSchema` (topic too short) → `400` with
+  `error.code === "invalid_request"` and a populated `issues` array.
+- Valid key, valid brief → `200`, response body's `outline.title` and
+  `outline.sections` (4-7 items, matching `OutlineSchema`) came from a real
+  `generateObject` call against the Gemini key in `.env.local` — not a
+  mock. `X-RateLimit-Limit`/`X-RateLimit-Remaining` present on the response.
+- Key revoked mid-script (`admin.from("api_keys").update({ revoked_at })`)
+  → next call with the same bearer token → `401` — `resolveApiKey()`'s
+  `is("revoked_at", null)` filter confirmed live, not just read.
+
+`scripts/verify-rls.mjs`, `verify-brand-voice-rls.mjs`,
+`verify-publish-targets-rls.mjs` and `verify-api-keys-rls.mjs` all re-run
+clean after the reset — 14/14, 13/13, 13/13, 14/14, no regression from
+adding the route. `pnpm lint` and `pnpm build` pass, `/api/v1/outlines`
+shows in the build's route table as a dynamic function.
+
+**Not verified**: `/api/keys`'s own session-cookie round trip (unchanged gap
+from the pass above), and `/v1/articles` / `/v1/jobs/:id` — don't exist yet,
+blocked on Task 3/QStash as noted at the top of this file.
 
 ---
 
