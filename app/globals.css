@@ -8,11 +8,14 @@
   --color-ink-800: #1e1e25;
   --color-ink-700: #2b2b34;
   --color-ink-600: #3d3d49;
+  --color-ink-500: #58586a;
   --color-ink-400: #7c7c8c;
   --color-ink-300: #a3a3b0;
   --color-ink-200: #cfcfd8;
 
-  /* Paper surfaces — where the article lives. */
+  /* Paper surfaces — where the article lives. Fixed regardless of site theme:
+     this is a deliberate "always light" contrast surface for the article
+     itself, not a theme-able chrome color — see Button.tsx's `paper` variant. */
   --color-paper: #faf7f2;
   --color-paper-edge: #e9e3d8;
   --color-paper-ink: #1c1a17;
@@ -21,6 +24,14 @@
   --color-accent: #e0a33e;
   --color-accent-soft: #f0cd8e;
   --color-accent-dim: #6d4f1b;
+
+  /* Text sitting on top of `bg-accent` (buttons, chat bubbles). Deliberately
+     not one of the ink-* tokens: those invert between themes (see the
+     `[data-theme="light"]` override below), but the accent color itself
+     doesn't change with theme, so the text paired with it can't either —
+     "text-ink-950" on a light-mode background where ink-950 has become
+     near-white would be unreadable on the still-amber button. */
+  --color-on-accent: #0b0b0d;
 
   --color-danger: #e5675f;
 
@@ -34,10 +45,92 @@ html {
   scroll-behavior: smooth;
 }
 
+/* ------------------------------------------------------------------ theme
+   Dark is the default (unchanged values above); light overrides the same
+   ink-* custom properties the `@theme` block already defined, so every
+   `bg-ink-900`/`text-ink-200`/`border-ink-800`/etc. utility across the whole
+   app repaints automatically — nothing in any component needs a `dark:`
+   variant. The attribute is set on `<html>` before paint by the inline
+   script in the root layout (see components/theme/ThemeScript.tsx), so
+   there's no flash of the wrong theme. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-ink-950: #fbfbfa;
+  --color-ink-900: #f4f3f1;
+  --color-ink-850: #eeece9;
+  --color-ink-800: #e2e0db;
+  --color-ink-700: #c9c6bf;
+  --color-ink-600: #8f8b83;
+  --color-ink-500: #6f6b62;
+  --color-ink-400: #55524c;
+  --color-ink-300: #3a3833;
+  --color-ink-200: #201e1a;
+}
+
 body {
   background-color: var(--color-ink-950);
   color: var(--color-ink-200);
   font-family: var(--font-sans);
+}
+
+/* Cheap, targeted transition for the theme switch — colors only, never
+   layout. Scoped to the properties that actually change between themes
+   rather than a blanket `transition: all`, which would also animate hover
+   states that have nothing to do with the theme toggle. */
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  header,
+  nav,
+  main,
+  footer,
+  button,
+  a,
+  input,
+  textarea,
+  [class*="border-"] {
+    transition:
+      background-color 220ms ease,
+      border-color 220ms ease,
+      color 220ms ease;
+  }
+}
+
+/* ---------------------------------------------------- theme switch reveal
+   A circular wipe from the toggle button's position, via the native View
+   Transitions API — feature-detected in ThemeToggle.tsx, and skipped
+   entirely under reduced motion (the browser falls back to an instant
+   swap when no transition is started). */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: none;
+  }
+  ::view-transition-new(root) {
+    animation: theme-reveal 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0% at var(--theme-toggle-x, 100%) var(--theme-toggle-y, 0%));
+  }
+  to {
+    clip-path: circle(150% at var(--theme-toggle-x, 100%) var(--theme-toggle-y, 0%));
+  }
+}
+
+/* ThemeToggle.tsx renders both icons unconditionally; this attribute
+   selector is what actually shows the right one, resolved by the blocking
+   script before paint — see ThemeToggle's own comment for why this isn't
+   React state. Sun visible in dark mode ("switch to light"), moon visible in
+   light mode ("switch to dark"). */
+.theme-icon-moon {
+  display: none;
+}
+:root[data-theme="light"] .theme-icon-sun {
+  display: none;
+}
+:root[data-theme="light"] .theme-icon-moon {
+  display: block;
 }
 
 /* Anchored headings inside the article must not hide under the sticky bar. */
@@ -122,8 +215,13 @@ body {
   border-radius: 4px;
 }
 .prose-paper pre {
-  background: var(--color-ink-900);
-  color: var(--color-ink-200);
+  /* Fixed, not var(--color-ink-*): .prose-paper is its own always-light
+     surface independent of the site theme toggle (see Button.tsx's `paper`
+     variant), so a code block inside it should always read as a dark block
+     on light paper — not flip to a light block once the ink-* tokens invert
+     for light mode. */
+  background: #111114;
+  color: #cfcfd8;
   padding: 1em;
   border-radius: 8px;
   overflow-x: auto;
@@ -148,34 +246,14 @@ body {
 
 /* ---------------------------------------------------------------- landing
    All landing animation lives here, and all of it animates only transform and
-   opacity. Anything that would animate layout belongs somewhere else. */
+   opacity. Anything that would animate layout belongs somewhere else.
 
-/* Scroll-driven reveal.
-
-   Written so the *default* is visible and the animation is the enhancement.
-   `animation-timeline` is Chromium/Firefox and newer Safari; if this were
-   inverted — opacity:0 by default, revealed only by the animation — every
-   non-supporting browser would render a blank page. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      animation: reveal-in linear both;
-      animation-timeline: view();
-      animation-range: entry 5% cover 28%;
-    }
-  }
-}
-
-@keyframes reveal-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
+   The section-enter reveal that used to live here (`.reveal`, driven by CSS
+   `animation-timeline: view()`) was replaced by <Reveal> in
+   components/motion/Reveal.tsx — an IntersectionObserver-based `motion`
+   component that works identically on every browser Next 16 targets, instead
+   of needing the `@supports` fallback this CSS-only approach required for
+   Safari versions without scroll-driven animation support. */
 
 /* Hero: an outline turning into an article, on a loop. The whole pitch in
    about seven seconds, for a few hundred bytes — which is why this is CSS and

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { MagneticCta } from "@/components/landing/MagneticCta";
+import { Reveal } from "@/components/motion/Reveal";
 import { FAQ, FEATURES, PERSONAS, STEPS } from "@/lib/landing/content";
 
 export const metadata: Metadata = {
@@ -56,7 +57,8 @@ export default function Landing() {
       </section>
 
       {/* ------------------------------------------------------ difference */}
-      <section
+      <Reveal
+        as="section"
         aria-labelledby="difference"
         className="mt-28 border-t border-ink-800 pt-14"
       >
@@ -109,13 +111,14 @@ export default function Landing() {
             </p>
           </div>
         </div>
-      </section>
+      </Reveal>
 
       {/* ---------------------------------------------------- how it works */}
-      <section
+      <Reveal
+        as="section"
         aria-labelledby="how-title"
         id="how"
-        className="reveal mt-28 scroll-mt-8 border-t border-ink-800 pt-14"
+        className="mt-28 scroll-mt-8 border-t border-ink-800 pt-14"
       >
         <h2
           id="how-title"
@@ -138,12 +141,13 @@ export default function Landing() {
             </li>
           ))}
         </ol>
-      </section>
+      </Reveal>
 
       {/* ------------------------------------------------------- features */}
-      <section
+      <Reveal
+        as="section"
         aria-labelledby="features"
-        className="reveal mt-28 border-t border-ink-800 pt-14"
+        className="mt-28 border-t border-ink-800 pt-14"
       >
         <h2
           id="features"
@@ -166,12 +170,13 @@ export default function Landing() {
             </li>
           ))}
         </ul>
-      </section>
+      </Reveal>
 
       {/* ------------------------------------------------------- personas */}
-      <section
+      <Reveal
+        as="section"
         aria-labelledby="who"
-        className="reveal mt-28 border-t border-ink-800 pt-14"
+        className="mt-28 border-t border-ink-800 pt-14"
       >
         <h2
           id="who"
@@ -191,12 +196,13 @@ export default function Landing() {
             </li>
           ))}
         </ul>
-      </section>
+      </Reveal>
 
       {/* --------------------------------------------------------- pricing */}
-      <section
+      <Reveal
+        as="section"
         aria-labelledby="pricing"
-        className="reveal mt-28 border-t border-ink-800 pt-14"
+        className="mt-28 border-t border-ink-800 pt-14"
       >
         <h2
           id="pricing"
@@ -216,18 +222,19 @@ export default function Landing() {
           <div className="mt-6">
             <Link
               href="/app"
-              className="inline-flex h-10 items-center justify-center rounded-lg bg-accent px-5 text-sm font-medium text-ink-950 transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-accent px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
             >
               Start writing
             </Link>
           </div>
         </div>
-      </section>
+      </Reveal>
 
       {/* ------------------------------------------------------------- faq */}
-      <section
+      <Reveal
+        as="section"
         aria-labelledby="faq"
-        className="reveal mt-28 border-t border-ink-800 pt-14"
+        className="mt-28 border-t border-ink-800 pt-14"
       >
         <h2
           id="faq"
@@ -250,10 +257,13 @@ export default function Landing() {
             </details>
           ))}
         </div>
-      </section>
+      </Reveal>
 
       {/* ----------------------------------------------------------- close */}
-      <section className="reveal mt-28 rounded-2xl border border-ink-800 bg-ink-900/50 px-6 py-12 text-center">
+      <Reveal
+        as="section"
+        className="mt-28 rounded-2xl border border-ink-800 bg-ink-900/50 px-6 py-12 text-center"
+      >
         <h2 className="text-balance text-2xl font-semibold tracking-tight text-ink-200 sm:text-3xl">
           Write the next one in about a minute.
         </h2>
@@ -264,7 +274,7 @@ export default function Landing() {
         <div className="mt-7 flex justify-center">
           <MagneticCta href="/app">Try it free →</MagneticCta>
         </div>
-      </section>
+      </Reveal>
 
       <footer className="mt-20 flex flex-col gap-4 border-t border-ink-800 pt-8 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-ink-400">

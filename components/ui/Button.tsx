@@ -12,7 +12,7 @@ const BASE =
   "disabled:cursor-not-allowed disabled:opacity-45 active:not-disabled:scale-[0.98]";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-ink-950 hover:not-disabled:bg-accent-soft",
+  primary: "bg-accent text-on-accent hover:not-disabled:bg-accent-soft",
   secondary:
     "border border-ink-700 bg-ink-850 text-ink-200 hover:not-disabled:border-ink-600 hover:not-disabled:bg-ink-800",
   ghost: "text-ink-300 hover:not-disabled:bg-ink-850 hover:not-disabled:text-ink-200",

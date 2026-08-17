@@ -7,7 +7,7 @@
  *
  *   node scripts/verify-outlines-v1.mjs
  *
- * Expects `pnpm dev` already running on PORT (default 3000) and a local
+ * Expects `pnpm dev` already running on PORT (default 5678) and a local
  * Supabase (`npx supabase start`). Reads SUPABASE_URL / SUPABASE_ANON_KEY /
  * SUPABASE_SERVICE_ROLE_KEY from .env.local, same loader shape as the other
  * verify-*.mjs scripts.
@@ -35,7 +35,7 @@ loadEnvLocal();
 const URL_ = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const BASE = process.env.APP_URL ?? "http://localhost:3000";
+const BASE = process.env.APP_URL ?? "http://localhost:5678";
 
 if (!URL_ || !ANON || !SERVICE) {
   console.error("Missing config. Need SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.");

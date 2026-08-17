@@ -20,7 +20,7 @@ Set **one** of `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` and point `AI_PROVIDER` a
 the matching provider. Without a key the UI still runs and every generation
 returns a clear "missing API key" message rather than failing silently.
 
-Open http://localhost:3000. If you use a different host (`127.0.0.1`, a LAN IP
+Open http://localhost:5678. If you use a different host (`127.0.0.1`, a LAN IP
 for phone testing), add it to `allowedDevOrigins` in `next.config.ts` — Next dev
 blocks its chunks cross-origin, and the symptom is a page that renders but never
 hydrates.

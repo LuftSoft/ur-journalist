@@ -157,17 +157,17 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "http://localhost:3000"
+site_url = "http://localhost:5678"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 # Globs, because the callback carries a `next` query param.
 additional_redirect_urls = [
-  "http://localhost:3000/**",
-  "http://127.0.0.1:3000/**",
-  # `next dev` falls back to 3001 when 3000 is taken.
-  "http://localhost:3001/**",
-  "http://127.0.0.1:3001/**",
+  "http://localhost:5678/**",
+  "http://127.0.0.1:5678/**",
+  # `next dev` falls back to 5679 when 5678 is taken.
+  "http://localhost:5679/**",
+  "http://127.0.0.1:5679/**",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600

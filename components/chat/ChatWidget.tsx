@@ -44,7 +44,7 @@ const Bubble = memo(function Bubble({
         className={cn(
           "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[0.82rem] leading-relaxed",
           isUser
-            ? "bg-accent text-ink-950"
+            ? "bg-accent text-on-accent"
             : "border border-ink-800 bg-ink-850 text-ink-200",
           streaming && "streaming-caret",
         )}
@@ -150,7 +150,7 @@ export function ChatWidget() {
         aria-label={open ? "Close chat" : "Ask a question about this tool"}
         aria-expanded={open}
         onClick={() => (open ? close() : openPanel())}
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-ink-950 shadow-lg transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 active:scale-95"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-on-accent shadow-lg transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 active:scale-95"
       >
         <span aria-hidden="true">{open ? "✕" : "💬"}</span>
         <span>{open ? "Close" : "Ask"}</span>

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import { Navbar } from "@/components/layout/Navbar";
+import { ThemeScript } from "@/components/theme/ThemeScript";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -48,15 +50,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // ThemeScript sets `data-theme` on this element before hydration, from
+      // localStorage/system preference the server can't know — an expected,
+      // intentional mismatch, not a bug. Without this, React logs a
+      // hydration-mismatch warning on every load (see ThemeScript.tsx).
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <ThemeScript />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink-950"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-on-accent"
         >
           Skip to content
         </a>
+        <Navbar />
         {children}
       </body>
     </html>

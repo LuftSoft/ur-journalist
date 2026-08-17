@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import { Studio } from "@/components/generator/Studio";
+import { Reveal } from "@/components/motion/Reveal";
 import { activeProvider } from "@/lib/ai/provider";
 import { STEPS } from "@/lib/landing/content";
 
@@ -21,13 +21,7 @@ export default function AppPage() {
       id="main"
       className="mx-auto w-full max-w-[86rem] px-5 pb-24 pt-6 sm:px-8"
     >
-      <div className="mb-8 flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/"
-          className="rounded text-sm font-medium text-ink-300 transition-colors hover:text-ink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
-        >
-          ← Outline
-        </Link>
+      <div className="mb-8 flex min-w-0 justify-end">
         <AuthPanel />
       </div>
 
@@ -47,32 +41,34 @@ export default function AppPage() {
         <Studio />
       </section>
 
-      <section
-        aria-labelledby="how"
-        className="mt-20 border-t border-ink-800 pt-12"
-      >
-        <h2
-          id="how"
-          className="text-xs font-medium uppercase tracking-wider text-accent"
+      <Reveal>
+        <section
+          aria-labelledby="how"
+          className="mt-20 border-t border-ink-800 pt-12"
         >
-          How it works
-        </h2>
-        <ol className="mt-6 grid gap-6 sm:grid-cols-3">
-          {STEPS.map((step, index) => (
-            <li key={step.title} className="min-w-0">
-              <span className="font-mono text-xs text-ink-600">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <h3 className="mt-1.5 text-base font-medium text-ink-200">
-                {step.title}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-400">
-                {step.body}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </section>
+          <h2
+            id="how"
+            className="text-xs font-medium uppercase tracking-wider text-accent"
+          >
+            How it works
+          </h2>
+          <ol className="mt-6 grid gap-6 sm:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <li key={step.title} className="min-w-0">
+                <span className="font-mono text-xs text-ink-600">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <h3 className="mt-1.5 text-base font-medium text-ink-200">
+                  {step.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-400">
+                  {step.body}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </Reveal>
     </main>
   );
 }

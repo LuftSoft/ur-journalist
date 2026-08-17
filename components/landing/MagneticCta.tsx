@@ -55,7 +55,7 @@ export function MagneticCta({
       onPointerMove={handleMove}
       onPointerLeave={reset}
       onBlur={reset}
-      className="magnetic inline-flex h-12 items-center justify-center rounded-lg bg-accent px-7 text-[0.95rem] font-medium text-ink-950 hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+      className="magnetic inline-flex h-12 items-center justify-center rounded-lg bg-accent px-7 text-[0.95rem] font-medium text-on-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
     >
       {children}
     </Link>
