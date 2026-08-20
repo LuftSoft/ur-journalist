@@ -21,19 +21,31 @@ export default function AppPage() {
       id="main"
       className="mx-auto w-full max-w-[86rem] px-5 pb-24 pt-6 sm:px-8"
     >
-      <div className="mb-8 flex min-w-0 justify-end">
-        <AuthPanel />
-      </div>
+      {/* One header row, not two stacked ones: the auth control used to float
+          alone above the title with nothing beside it, which read as a stray
+          button rather than part of the page. */}
+      <header className="mb-9 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 max-w-2xl">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-ink-800 bg-ink-900/70 px-3 py-1 text-xs text-ink-400">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_22%,transparent)]"
+            />
+            Free to try · no signup · running on {provider}
+          </p>
 
-      <header className="mb-10 max-w-3xl">
-        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1 text-xs text-ink-400">
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-          Free to try · no signup · running on {provider}
-        </p>
+          <h1 className="text-balance text-3xl font-semibold leading-[1.1] tracking-tight text-ink-200 sm:text-4xl">
+            Plan it, then write it.
+          </h1>
+          <p className="mt-3 max-w-lg text-pretty text-sm leading-relaxed text-ink-400">
+            The outline comes first and it&rsquo;s yours to edit. Nothing gets
+            written until you approve the shape.
+          </p>
+        </div>
 
-        <h1 className="text-balance text-3xl font-semibold leading-[1.1] tracking-tight text-ink-200 sm:text-4xl">
-          Plan it, then write it.
-        </h1>
+        <div className="shrink-0 sm:pb-1">
+          <AuthPanel />
+        </div>
       </header>
 
       <section id="studio" className="scroll-mt-6">
@@ -44,7 +56,7 @@ export default function AppPage() {
       <Reveal>
         <section
           aria-labelledby="how"
-          className="mt-20 border-t border-ink-800 pt-12"
+          className="rule-top mt-20 pt-12"
         >
           <h2
             id="how"

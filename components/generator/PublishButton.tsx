@@ -7,7 +7,7 @@ import type { DocumentPublication } from "@/lib/store";
 import type { PublishMode } from "@/lib/publish/types";
 
 const SELECT_CLASS =
-  "h-8 min-w-0 rounded-lg border border-paper-edge bg-white/60 px-2 text-xs " +
+  "select-field-paper h-8 min-w-0 rounded-lg border border-paper-edge bg-white/60 pl-2 text-xs " +
   "text-paper-muted transition-colors hover:bg-white focus-visible:outline-none " +
   "focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50";
 

@@ -27,6 +27,8 @@ export function ArticleView({
   outline,
   regeneratingIndex,
   onRegenerate,
+  missingSections,
+  onRewrite,
   toolbar,
 }: {
   markdown: string;
@@ -34,6 +36,9 @@ export function ArticleView({
   outline: Outline | null;
   regeneratingIndex: number | null;
   onRegenerate: (index: number) => void;
+  /** Sections the approved outline has that the article does not. */
+  missingSections: number;
+  onRewrite: () => void;
   toolbar: React.ReactNode;
 }) {
   // The article re-renders on every streamed token. Deferring the value the
@@ -75,6 +80,25 @@ export function ArticleView({
           <Markdown content={deferredMarkdown} streaming={busy} />
         </article>
       </div>
+
+      {/* A stream that ends early still arrives as a clean 200, so without
+          this the article just stops mid-sentence and nothing says why. */}
+      {missingSections > 0 && !busy ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3"
+        >
+          <p className="min-w-0 text-sm text-ink-200">
+            <span className="font-medium text-danger">Incomplete draft.</span>{" "}
+            The model stopped after writing{" "}
+            {outline ? outline.sections.length - missingSections : 0} of{" "}
+            {outline?.sections.length ?? 0} sections.
+          </p>
+          <Button variant="secondary" size="sm" onClick={onRewrite}>
+            Write it again
+          </Button>
+        </div>
+      ) : null}
 
       {outline && !isStreaming && markdown ? (
         <div className="rounded-xl border border-ink-800 bg-ink-900/60 p-3">

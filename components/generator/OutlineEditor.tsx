@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useId } from "react";
+import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { Button } from "@/components/ui/Button";
 import type { Outline, OutlineSection } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
@@ -37,7 +38,7 @@ const SectionRow = memo(function SectionRow({
   const pointsId = `${ids}-points`;
 
   return (
-    <li className="group relative rounded-xl border border-ink-800 bg-ink-900/60 p-3 pl-10 transition-colors hover:border-ink-700">
+    <li className="group relative rounded-xl border border-ink-800 bg-ink-850/40 p-3 pl-10 transition-colors hover:border-ink-700 hover:bg-ink-850/70">
       <span
         aria-hidden="true"
         className="absolute left-3 top-3.5 font-mono text-xs text-ink-600"
@@ -48,13 +49,16 @@ const SectionRow = memo(function SectionRow({
       <label htmlFor={headingId} className="sr-only">
         Section {index + 1} heading
       </label>
-      <input
+      {/* A textarea, not an input: headings run long in Vietnamese and this
+          rail is ~28rem wide, so an input scrolls the end of the heading out
+          of sight with no indication there is more. */}
+      <AutoTextarea
         id={headingId}
-        type="text"
+        singleLine
         value={section.heading}
         disabled={!editable}
-        autoComplete="off"
-        className={cn(FIELD, "text-[0.95rem] font-medium")}
+        spellCheck={false}
+        className={cn(FIELD, "text-[0.95rem] font-medium leading-snug")}
         onChange={(event) =>
           onChange(index, { ...section, heading: event.target.value })
         }
@@ -63,12 +67,11 @@ const SectionRow = memo(function SectionRow({
       <label htmlFor={pointsId} className="sr-only">
         Section {index + 1} key points, one per line
       </label>
-      <textarea
+      <AutoTextarea
         id={pointsId}
-        rows={Math.max(2, section.keyPoints.length)}
         value={section.keyPoints.join("\n")}
         disabled={!editable}
-        className={cn(FIELD, "mt-1 resize-none text-[0.8rem] leading-relaxed text-ink-400")}
+        className={cn(FIELD, "mt-1 text-[0.8rem] leading-relaxed text-ink-400")}
         onChange={(event) =>
           onChange(index, {
             ...section,
@@ -169,24 +172,26 @@ export function OutlineEditor({
         <label htmlFor={`${ids}-title`} className="sr-only">
           Article title
         </label>
-        <input
+        <AutoTextarea
           id={`${ids}-title`}
-          type="text"
+          singleLine
           value={outline.title}
           disabled={!editable}
-          autoComplete="off"
-          className={cn(FIELD, "text-xl font-semibold tracking-tight text-ink-200")}
+          spellCheck={false}
+          className={cn(
+            FIELD,
+            "text-xl font-semibold leading-snug tracking-tight text-ink-200",
+          )}
           onChange={(event) => onChange({ ...outline, title: event.target.value })}
         />
         <label htmlFor={`${ids}-angle`} className="sr-only">
           Article angle
         </label>
-        <textarea
+        <AutoTextarea
           id={`${ids}-angle`}
-          rows={2}
           value={outline.angle}
           disabled={!editable}
-          className={cn(FIELD, "mt-1 resize-none text-sm text-ink-400")}
+          className={cn(FIELD, "mt-1 text-sm leading-relaxed text-ink-400")}
           onChange={(event) => onChange({ ...outline, angle: event.target.value })}
         />
       </header>

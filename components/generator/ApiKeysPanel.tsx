@@ -5,15 +5,8 @@ import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
 import type { ApiKey } from "@/lib/api-keys/store";
 import { cn } from "@/lib/cn";
-
-const INPUT_CLASS =
-  "w-full min-w-0 rounded-lg border border-ink-700 bg-ink-850 px-3 py-2 text-sm " +
-  "text-ink-200 placeholder:text-ink-400 transition-colors hover:border-ink-600 " +
-  "focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 " +
-  "focus-visible:ring-accent/40";
-
-const LABEL_CLASS =
-  "mb-1.5 block text-xs font-medium uppercase tracking-wider text-ink-400";
+import { INPUT_CLASS, LABEL_CLASS } from "@/lib/ui";
+import { CollapsiblePanel } from "@/components/ui/Panel";
 
 function describeError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
@@ -192,20 +185,26 @@ export function ApiKeysPanel({
   }
 
   return (
-    <section
+    <CollapsiblePanel
       aria-label="API keys"
-      className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-accent">
-          API keys
-        </h2>
-        {!createOpen && !revealedSecret && signedIn ? (
+      title="API keys"
+      summary={
+        !authAvailable
+          ? "unavailable here"
+          : !signedIn
+            ? "sign in to use"
+            : keys.length > 0
+              ? `${keys.length} active`
+              : "for scripts and integrations"
+      }
+      action={
+        !createOpen && !revealedSecret && signedIn ? (
           <Button variant="secondary" size="sm" onClick={() => setCreateOpen(true)}>
             + New
           </Button>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
 
       {!authAvailable ? (
         <p className="mt-2 text-sm text-ink-400">Not available on this deployment.</p>
@@ -248,6 +247,6 @@ export function ApiKeysPanel({
           ) : null}
         </div>
       )}
-    </section>
+    </CollapsiblePanel>
   );
 }

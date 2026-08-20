@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import type { SeoMeta } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
+import { Panel } from "@/components/ui/Panel";
 
 function Row({
   label,
@@ -50,14 +51,10 @@ export function SeoPanel({
   onGenerate: () => void;
 }) {
   return (
-    <section
+    <Panel
       aria-label="SEO metadata"
-      className="rounded-xl border border-ink-800 bg-ink-900/60 p-4"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-accent">
-          SEO
-        </h2>
+      title="SEO"
+      action={
         <Button
           variant="secondary"
           size="sm"
@@ -66,13 +63,13 @@ export function SeoPanel({
         >
           {isLoading ? "Working…" : seo ? "Regenerate" : "Generate"}
         </Button>
-      </div>
-
+      }
+    >
       <div aria-live="polite">
-        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
 
         {seo ? (
-          <div className="mt-3 flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <Row label="Meta title" value={seo.metaTitle} limit={60} />
             <Row
               label="Meta description"
@@ -100,13 +97,13 @@ export function SeoPanel({
         ) : null}
 
         {!seo && !error ? (
-          <p className="mt-3 text-sm text-ink-400">
+          <p className="text-sm text-ink-400">
             {canGenerate
               ? "Meta title, description, slug and keywords for the finished article."
               : "Available once the article is written."}
           </p>
         ) : null}
       </div>
-    </section>
+    </Panel>
   );
 }

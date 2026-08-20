@@ -5,6 +5,7 @@ import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
 import type { Draft } from "@/lib/store";
 import { cn } from "@/lib/cn";
+import { Panel } from "@/components/ui/Panel";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -85,20 +86,16 @@ export function DraftList({
   const { enabled: authAvailable } = useSession();
 
   return (
-    <section
+    <Panel
       aria-label="Saved drafts"
-      className="rounded-2xl border border-ink-800 bg-ink-900/60 p-4"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-accent">
-          Drafts
-        </h2>
+      title="Drafts"
+      action={
         <Button variant="secondary" size="sm" onClick={onNew}>
           New
         </Button>
-      </div>
-
-      <p className="mt-1 text-[0.7rem] text-ink-600">
+      }
+    >
+      <p className="-mt-2 text-[0.7rem] text-ink-600">
         {isRemote
           ? "Saved to your account."
           : authAvailable
@@ -123,6 +120,6 @@ export function DraftList({
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

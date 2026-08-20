@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -12,9 +13,9 @@ const NAV_LINKS = [
 ] as const;
 
 const LINK =
-  "rounded text-sm font-medium text-ink-300 transition-colors hover:text-ink-200 " +
+  "relative rounded py-1 text-sm font-medium transition-colors " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent " +
-  "focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950";
+  "focus-visible:ring-offset-4 focus-visible:ring-offset-ink-950";
 
 const CTA =
   "inline-flex h-9 items-center justify-center rounded-lg bg-accent px-4 text-sm font-medium " +
@@ -25,9 +26,15 @@ const CTA =
 function MenuIcon({ open }: { open: boolean }) {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      {/* y1/y2 must be present as attributes, not only in `animate`: motion
+          reads the current value off the DOM to animate from, and an absent
+          attribute reads as "undefined", which it can't interpolate — it
+          logged a warning per line on every page load. */}
       <motion.line
         x1="4"
         x2="20"
+        y1="7"
+        y2="7"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
@@ -49,6 +56,8 @@ function MenuIcon({ open }: { open: boolean }) {
       <motion.line
         x1="4"
         x2="20"
+        y1="17"
+        y2="17"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
@@ -71,6 +80,7 @@ function MenuIcon({ open }: { open: boolean }) {
  * layout that read session state would undo exactly that.
  */
 export function Navbar() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -112,17 +122,58 @@ export function Navbar() {
       <div className="mx-auto flex h-16 w-full max-w-[86rem] items-center justify-between gap-4 px-5 sm:px-8">
         <Link
           href="/"
-          className="rounded text-sm font-semibold tracking-tight text-ink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+          className="group flex items-center gap-2.5 rounded text-sm font-semibold tracking-tight text-ink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-ink-950"
         >
+          {/* The product's own diagram, at 16px: three planned rows, the top
+              one approved. Cheaper and more on-message than a generic glyph. */}
+          <svg
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <rect x="0.5" y="2" width="6" height="1.8" rx="0.9" fill="currentColor" />
+            <rect x="0.5" y="7.1" width="10" height="1.8" rx="0.9" fill="currentColor" opacity="0.5" />
+            <rect x="0.5" y="12.2" width="8" height="1.8" rx="0.9" fill="currentColor" opacity="0.5" />
+            <circle
+              cx="13.2"
+              cy="2.9"
+              r="2.1"
+              className="fill-accent transition-transform duration-300 group-hover:scale-110"
+              style={{ transformOrigin: "13.2px 2.9px" }}
+            />
+          </svg>
           Outline
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-6 sm:flex">
-          {NAV_LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className={LINK}>
-              {link.label}
-            </Link>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  LINK,
+                  active ? "text-ink-200" : "text-ink-400 hover:text-ink-200",
+                )}
+              >
+                {link.label}
+                {/* One underline element shared across the links via layoutId,
+                    so switching routes slides it instead of cross-fading two
+                    separate bars. */}
+                {active ? (
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute inset-x-0 -bottom-0.5 h-px bg-accent"
+                    transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                  />
+                ) : null}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -162,7 +213,13 @@ export function Navbar() {
                   ref={index === 0 ? firstLinkRef : undefined}
                   href={link.href}
                   onClick={close}
-                  className="rounded-lg px-3 py-2.5 text-base font-medium text-ink-200 transition-colors hover:bg-ink-850 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  aria-current={pathname === link.href ? "page" : undefined}
+                  className={cn(
+                    "rounded-lg px-3 py-2.5 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    pathname === link.href
+                      ? "bg-ink-850 text-ink-200"
+                      : "text-ink-300 hover:bg-ink-850 hover:text-ink-200",
+                  )}
                 >
                   {link.label}
                 </Link>

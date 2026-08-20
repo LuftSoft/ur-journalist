@@ -10,6 +10,7 @@ import {
   type Brief,
 } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
+import { INPUT_CLASS, LABEL_CLASS, SELECT_CLASS } from "@/lib/ui";
 
 const TONE_LABEL: Record<(typeof TONES)[number], string> = {
   professional: "Professional",
@@ -29,20 +30,6 @@ const LANGUAGE_LABEL: Record<(typeof LANGUAGES)[number], string> = {
   en: "English",
   vi: "Tiếng Việt",
 };
-
-const SELECT_CLASS =
-  "h-10 w-full min-w-0 rounded-lg border border-ink-700 bg-ink-850 px-3 text-sm " +
-  "text-ink-200 transition-colors hover:border-ink-600 focus-visible:border-accent " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
-
-const INPUT_CLASS =
-  "w-full min-w-0 rounded-lg border border-ink-700 bg-ink-850 px-3 py-2.5 text-sm " +
-  "text-ink-200 placeholder:text-ink-400 transition-colors hover:border-ink-600 " +
-  "focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 " +
-  "focus-visible:ring-accent/40";
-
-const LABEL_CLASS =
-  "mb-1.5 block text-xs font-medium uppercase tracking-wider text-ink-400";
 
 function parseKeywords(raw: string): string[] {
   const seen = new Set<string>();

@@ -11,7 +11,9 @@ import { OutlineEditor } from "@/components/generator/OutlineEditor";
 import { PublishButton } from "@/components/generator/PublishButton";
 import { PublishPanel, type PublishTargetView } from "@/components/generator/PublishPanel";
 import { SeoPanel } from "@/components/generator/SeoPanel";
+import { StepRail, type Step } from "@/components/generator/StepRail";
 import { TopicForm } from "@/components/generator/TopicForm";
+import { Panel } from "@/components/ui/Panel";
 import { useSession } from "@/components/auth/SessionProvider";
 import type { PublishMode, PublishProvider } from "@/lib/publish/types";
 import {
@@ -25,12 +27,10 @@ import {
 import type { ApiKey } from "@/lib/api-keys/store";
 import type { BrandVoice } from "@/lib/brand-voice/store";
 import { useBrandVoiceStore } from "@/lib/brand-voice/use-brand-voice-store";
-import { articleTitle, replaceSection } from "@/lib/markdown";
+import { articleTitle, missingSectionCount, replaceSection } from "@/lib/markdown";
 import { newDraft, type Draft, type DocumentPublication } from "@/lib/store";
 import { useDraftStore } from "@/lib/store/use-draft-store";
 import { useTextStream } from "@/lib/use-text-stream";
-
-type Step = "brief" | "outline" | "article";
 
 const AUTOSAVE_DELAY_MS = 1200;
 
@@ -525,134 +525,212 @@ export function Studio() {
   const streamError =
     outlineStream.error?.message ?? articleStream.error ?? sectionStream.error;
 
+  const missingSections =
+    outline && article && !articleStream.isStreaming
+      ? missingSectionCount(article, outline.sections.length)
+      : 0;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
-      <div className="flex min-w-0 flex-col gap-5">
-        <section
-          aria-label="Article brief"
-          className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5"
-        >
-          <p className="mb-4 text-xs font-medium uppercase tracking-wider text-accent">
-            Step 1 — the brief
-          </p>
-          <TopicForm
-            brief={brief}
-            onChange={setBrief}
-            onSubmit={planOutline}
-            isLoading={outlineStream.isLoading}
-            disabled={articleStream.isStreaming}
-          />
-        </section>
-
-        <BrandVoicePanel
-          voices={brandVoices}
-          activeId={activeBrandVoiceId}
-          onSelect={selectBrandVoice}
-          onExtract={extractBrandVoice}
-          onSave={saveBrandVoice}
-          onDelete={deleteBrandVoice}
-          isRemote={brandVoiceRemote}
-        />
-
-        <PublishPanel
-          targets={publishTargets}
-          onConnect={connectPublishTarget}
-          onDisconnect={disconnectPublishTarget}
-          onReverify={reverifyPublishTarget}
-        />
-
-        <ApiKeysPanel keys={apiKeys} onCreate={createApiKey} onRevoke={revokeApiKey} />
-
-        {streamError ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
-          >
-            {streamError}
-          </p>
-        ) : null}
-
-        {displayedOutline && step !== "brief" ? (
-          <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
-            <OutlineEditor
-              outline={displayedOutline}
-              editable={outlineReady && !articleStream.isStreaming}
-              isStreaming={outlineStream.isLoading}
-              isWriting={articleStream.isStreaming}
-              onChange={setOutline}
-              onApprove={writeArticle}
-              onRestart={restart}
-            />
-          </div>
-        ) : null}
-
-        {step === "article" ? (
-          <SeoPanel
-            seo={seo}
-            isLoading={seoLoading}
-            error={seoError}
-            canGenerate={Boolean(article) && !articleStream.isStreaming}
-            onGenerate={generateSeo}
-          />
-        ) : null}
-
-        <DraftList
-          drafts={drafts}
-          activeId={activeId}
-          isRemote={isRemote}
-          onOpen={openDraft}
-          onDelete={deleteDraft}
-          onNew={restart}
-        />
-
-        {storeError ? (
-          <p role="alert" className="text-sm text-danger">
-            {storeError}
-          </p>
-        ) : null}
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="surface px-5 py-4">
+        <StepRail step={step} />
       </div>
 
-      <div className="min-w-0 lg:sticky lg:top-6">
-        {step === "article" || displayedArticle ? (
-          <ArticleView
-            markdown={displayedArticle}
-            isStreaming={articleStream.isStreaming}
-            outline={outline}
-            regeneratingIndex={regeneratingIndex}
-            onRegenerate={regenerateSection}
-            toolbar={
-              <>
-                <PublishButton
-                  targets={publishTargets}
-                  title={articleTitle(article)}
-                  markdown={article}
-                  publications={publications}
-                  onPublished={recordPublication}
-                  disabled={!article || articleStream.isStreaming}
-                />
-                <ExportBar
-                  markdown={article}
-                  seo={seo}
-                  disabled={!article || articleStream.isStreaming}
-                />
-              </>
-            }
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel aria-label="Article brief" title="Step 1 — the brief">
+            <TopicForm
+              brief={brief}
+              onChange={setBrief}
+              onSubmit={planOutline}
+              isLoading={outlineStream.isLoading}
+              disabled={articleStream.isStreaming}
+            />
+          </Panel>
+
+          {streamError ? (
+            <p
+              role="alert"
+              className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+            >
+              {streamError}
+            </p>
+          ) : null}
+
+          {displayedOutline && step !== "brief" ? (
+            <div className="surface p-5">
+              <OutlineEditor
+                outline={displayedOutline}
+                editable={outlineReady && !articleStream.isStreaming}
+                isStreaming={outlineStream.isLoading}
+                isWriting={articleStream.isStreaming}
+                onChange={setOutline}
+                onApprove={writeArticle}
+                onRestart={restart}
+              />
+            </div>
+          ) : null}
+
+          {step === "article" ? (
+            <SeoPanel
+              seo={seo}
+              isLoading={seoLoading}
+              error={seoError}
+              canGenerate={Boolean(article) && !articleStream.isStreaming}
+              onGenerate={generateSeo}
+            />
+          ) : null}
+
+          <DraftList
+            drafts={drafts}
+            activeId={activeId}
+            isRemote={isRemote}
+            onOpen={openDraft}
+            onDelete={deleteDraft}
+            onNew={restart}
           />
-        ) : (
-          <EmptyPaper />
-        )}
+
+          {/* Everything below the line is setup, not writing. Collapsed by
+              default and grouped under one label: signed out, these three
+              rendered as full cards whose whole content was "sign in to…",
+              which put three dead boxes between the brief and the drafts on
+              the page whose job is to get someone writing. */}
+          <div className="mt-3 flex min-w-0 flex-col gap-2.5">
+            <div className="flex items-center gap-3 px-1">
+              <span className="text-[0.7rem] font-medium uppercase tracking-wider text-ink-600">
+                Workspace
+              </span>
+              <hr className="rule flex-1" />
+            </div>
+
+            <BrandVoicePanel
+              voices={brandVoices}
+              activeId={activeBrandVoiceId}
+              onSelect={selectBrandVoice}
+              onExtract={extractBrandVoice}
+              onSave={saveBrandVoice}
+              onDelete={deleteBrandVoice}
+              isRemote={brandVoiceRemote}
+            />
+
+            <PublishPanel
+              targets={publishTargets}
+              onConnect={connectPublishTarget}
+              onDisconnect={disconnectPublishTarget}
+              onReverify={reverifyPublishTarget}
+            />
+
+            <ApiKeysPanel
+              keys={apiKeys}
+              onCreate={createApiKey}
+              onRevoke={revokeApiKey}
+            />
+          </div>
+
+          {storeError ? (
+            <p role="alert" className="text-sm text-danger">
+              {storeError}
+            </p>
+          ) : null}
+        </div>
+
+        {/* top-20, not top-6: the navbar is `sticky top-0 h-16`, so anything
+            stuck at a smaller offset slides underneath it. */}
+        <div className="min-w-0 lg:sticky lg:top-20">
+          {step === "article" || displayedArticle ? (
+            <ArticleView
+              markdown={displayedArticle}
+              isStreaming={articleStream.isStreaming}
+              outline={outline}
+              regeneratingIndex={regeneratingIndex}
+              onRegenerate={regenerateSection}
+              missingSections={missingSections}
+              onRewrite={writeArticle}
+              toolbar={
+                <>
+                  <PublishButton
+                    targets={publishTargets}
+                    title={articleTitle(article)}
+                    markdown={article}
+                    publications={publications}
+                    onPublished={recordPublication}
+                    disabled={!article || articleStream.isStreaming}
+                  />
+                  <ExportBar
+                    markdown={article}
+                    seo={seo}
+                    disabled={!article || articleStream.isStreaming}
+                  />
+                </>
+              }
+            />
+          ) : (
+            <EmptyPaper />
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
+/**
+ * What the article column shows before there is an article.
+ *
+ * A dashed empty box with a paragraph in it was the least confident thing on
+ * the page — the one place the product had a chance to show what it produces
+ * and instead described it. This is the same paper sheet ArticleView renders,
+ * with skeleton type in it, so the column doesn't change shape when the real
+ * article arrives and the promise is visible rather than written out.
+ */
 function EmptyPaper() {
   return (
-    <div className="flex min-h-[22rem] flex-col items-center justify-center rounded-2xl border border-dashed border-ink-800 px-6 py-16 text-center">
-      <p className="max-w-sm text-sm leading-relaxed text-ink-400">
-        Your article will appear here. Describe a topic, approve the outline, and
-        it gets written section by section — so you keep control of the shape
-        before a single sentence is generated.
+    <div className="overflow-hidden rounded-2xl border border-paper-edge bg-paper shadow-[0_1px_2px_rgba(0,0,0,0.3),0_24px_60px_-30px_rgba(0,0,0,0.8)]">
+      <div className="border-b border-paper-edge/70 bg-white/40 px-5 py-2.5">
+        <p className="font-mono text-[0.7rem] uppercase tracking-wider text-paper-muted">
+          Nothing written yet
+        </p>
+      </div>
+
+      {/* aria-hidden on the skeleton only — not on the wrapper. A descendant
+          cannot opt back in once an ancestor is hidden, so hiding the whole
+          card would take the explanation below out with it. */}
+      <div aria-hidden="true" className="px-6 py-9 sm:px-10">
+        <div className="h-6 w-3/5 rounded bg-paper-edge" />
+        <div className="mt-6 flex flex-col gap-2.5">
+          {[100, 96, 88].map((width) => (
+            <div
+              key={width}
+              className="h-3 rounded bg-paper-edge/60"
+              style={{ width: `${width}%` }}
+            />
+          ))}
+        </div>
+        <div className="mt-8 h-4 w-2/5 rounded bg-paper-edge" />
+        <div className="mt-4 flex flex-col gap-2.5">
+          {[97, 92, 99, 74].map((width) => (
+            <div
+              key={width}
+              className="h-3 rounded bg-paper-edge/60"
+              style={{ width: `${width}%` }}
+            />
+          ))}
+        </div>
+        <div className="mt-8 h-4 w-1/3 rounded bg-paper-edge" />
+        <div className="mt-4 flex flex-col gap-2.5">
+          {[94, 86].map((width) => (
+            <div
+              key={width}
+              className="h-3 rounded bg-paper-edge/60"
+              style={{ width: `${width}%` }}
+            />
+          ))}
+        </div>
+      </div>
+
+      <p className="border-t border-paper-edge/70 bg-white/40 px-6 py-4 text-center text-[0.8rem] leading-relaxed text-paper-muted sm:px-10">
+        Describe a topic, approve the outline, and it gets written section by
+        section — so you keep control of the shape before a single sentence is
+        generated.
       </p>
     </div>
   );

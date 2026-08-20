@@ -15,6 +15,13 @@ export const metadata: Metadata = {
 
 const WALL_LINES = ["96%", "91%", "94%", "88%", "97%", "90%", "93%", "86%", "95%"];
 
+const HERO_PROOF = [
+  { value: "2", label: "output languages" },
+  { value: "~40s", label: "topic to draft" },
+  { value: "1", label: "section at a time" },
+  { value: "0", label: "signup required" },
+] as const;
+
 export default function Landing() {
   return (
     <main
@@ -24,8 +31,11 @@ export default function Landing() {
       {/* ------------------------------------------------------------ hero */}
       <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="min-w-0">
-          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-ink-800 bg-ink-900 px-3 py-1 text-xs text-ink-400">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+          <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-ink-800 bg-ink-900/70 px-3 py-1 text-xs text-ink-400">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_22%,transparent)]"
+            />
             Free while in beta · no signup to try
           </p>
 
@@ -49,6 +59,23 @@ export default function Landing() {
               See how it works
             </a>
           </div>
+
+          {/* The hero used to end at the buttons, which left a column of empty
+              black beside a short demo card. These are the four facts someone
+              actually decides on, and they earn the space the gap was
+              wasting. */}
+          <ul className="mt-10 grid max-w-lg grid-cols-2 gap-x-6 gap-y-3 border-t border-ink-800/70 pt-6 sm:grid-cols-4 sm:gap-x-4">
+            {HERO_PROOF.map((item) => (
+              <li key={item.label} className="min-w-0">
+                <p className="font-mono text-[0.95rem] text-accent">
+                  {item.value}
+                </p>
+                <p className="mt-0.5 text-[0.72rem] leading-snug text-ink-500">
+                  {item.label}
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="min-w-0">
@@ -60,7 +87,7 @@ export default function Landing() {
       <Reveal
         as="section"
         aria-labelledby="difference"
-        className="mt-28 border-t border-ink-800 pt-14"
+        className="rule-top mt-28 pt-14"
       >
         <h2
           id="difference"
@@ -71,7 +98,7 @@ export default function Landing() {
         </h2>
 
         <div className="mt-10 grid gap-6 sm:grid-cols-2">
-          <div className="scrub-out rounded-2xl border border-ink-800 bg-ink-900/40 p-5">
+          <div className="scrub-out surface p-5">
             <span className="mb-4 block font-mono text-[0.65rem] uppercase tracking-wider text-ink-600">
               Everyone else
             </span>
@@ -90,7 +117,7 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="scrub-in rounded-2xl border border-accent-dim/60 bg-ink-900/70 p-5">
+          <div className="scrub-in surface border-accent-dim/70 p-5">
             <span className="mb-4 block font-mono text-[0.65rem] uppercase tracking-wider text-accent">
               Here
             </span>
@@ -118,7 +145,7 @@ export default function Landing() {
         as="section"
         aria-labelledby="how-title"
         id="how"
-        className="mt-28 scroll-mt-8 border-t border-ink-800 pt-14"
+        className="rule-top mt-28 scroll-mt-8 pt-14"
       >
         <h2
           id="how-title"
@@ -147,7 +174,7 @@ export default function Landing() {
       <Reveal
         as="section"
         aria-labelledby="features"
-        className="mt-28 border-t border-ink-800 pt-14"
+        className="rule-top mt-28 pt-14"
       >
         <h2
           id="features"
@@ -159,7 +186,7 @@ export default function Landing() {
           {FEATURES.map((feature) => (
             <li
               key={feature.title}
-              className="min-w-0 rounded-xl border border-ink-800 bg-ink-900/40 p-5 transition-transform duration-200 hover:-translate-y-0.5"
+              className="surface surface-lift min-w-0 p-5"
             >
               <h3 className="text-base font-medium text-ink-200">
                 {feature.title}
@@ -176,7 +203,7 @@ export default function Landing() {
       <Reveal
         as="section"
         aria-labelledby="who"
-        className="mt-28 border-t border-ink-800 pt-14"
+        className="rule-top mt-28 pt-14"
       >
         <h2
           id="who"
@@ -202,7 +229,7 @@ export default function Landing() {
       <Reveal
         as="section"
         aria-labelledby="pricing"
-        className="mt-28 border-t border-ink-800 pt-14"
+        className="rule-top mt-28 pt-14"
       >
         <h2
           id="pricing"
@@ -210,7 +237,7 @@ export default function Landing() {
         >
           Pricing
         </h2>
-        <div className="mt-8 max-w-xl rounded-2xl border border-ink-800 bg-ink-900/50 p-6">
+        <div className="surface mt-8 max-w-xl p-6">
           <p className="text-2xl font-semibold tracking-tight text-ink-200">
             Free while in beta
           </p>
@@ -234,7 +261,7 @@ export default function Landing() {
       <Reveal
         as="section"
         aria-labelledby="faq"
-        className="mt-28 border-t border-ink-800 pt-14"
+        className="rule-top mt-28 pt-14"
       >
         <h2
           id="faq"
@@ -246,12 +273,30 @@ export default function Landing() {
           {FAQ.map((item) => (
             <details
               key={item.question}
-              className="group border-b border-ink-800 py-4"
+              className="group border-b border-ink-800/80 py-4"
             >
-              <summary className="cursor-pointer list-none text-base font-medium text-ink-200 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 marker:content-none">
-                {item.question}
+              <summary className="flex cursor-pointer list-none items-start gap-3 rounded text-base font-medium text-ink-200 transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-ink-950 marker:content-none">
+                {/* A <details> with no affordance reads as plain text until
+                    someone happens to click it. */}
+                <svg
+                  viewBox="0 0 12 12"
+                  width="11"
+                  height="11"
+                  aria-hidden="true"
+                  className="mt-[0.42rem] shrink-0 text-ink-500 transition-transform duration-200 group-open:rotate-90 group-open:text-accent"
+                >
+                  <path
+                    d="M4 2 L8.5 6 L4 10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="min-w-0">{item.question}</span>
               </summary>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-400">
+              <p className="ml-[1.4rem] mt-3 max-w-2xl text-sm leading-relaxed text-ink-400">
                 {item.answer}
               </p>
             </details>
@@ -262,7 +307,7 @@ export default function Landing() {
       {/* ----------------------------------------------------------- close */}
       <Reveal
         as="section"
-        className="mt-28 rounded-2xl border border-ink-800 bg-ink-900/50 px-6 py-12 text-center"
+        className="surface mt-28 px-6 py-12 text-center"
       >
         <h2 className="text-balance text-2xl font-semibold tracking-tight text-ink-200 sm:text-3xl">
           Write the next one in about a minute.
@@ -276,7 +321,7 @@ export default function Landing() {
         </div>
       </Reveal>
 
-      <footer className="mt-20 flex flex-col gap-4 border-t border-ink-800 pt-8 sm:flex-row sm:items-center sm:justify-between">
+      <footer className="rule-top mt-20 flex flex-col gap-4 pt-8 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-ink-400">
           Built by{" "}
           <a

@@ -44,6 +44,26 @@ export function splitSections(markdown: string): {
   return { head: head.join("\n"), sections };
 }
 
+/**
+ * How many of the approved outline's sections the article is actually missing.
+ *
+ * A provider can end a stream early — Gemini returns finishReason "other" on
+ * some Vietnamese prompts after a few dozen output tokens — and a text stream
+ * carries no way to say so, so the request looks like a clean 200 and the UI
+ * used to present a draft that stops mid-sentence as a finished article.
+ * Counting "## " sections against the outline the user approved catches that
+ * without depending on any provider's finish reason: the article is supposed
+ * to have exactly the sections the outline has.
+ */
+export function missingSectionCount(
+  markdown: string,
+  outlineSectionCount: number,
+): number {
+  if (!markdown.trim()) return 0;
+  const written = splitSections(markdown).sections.length;
+  return Math.max(0, outlineSectionCount - written);
+}
+
 export function replaceSection(
   markdown: string,
   index: number,

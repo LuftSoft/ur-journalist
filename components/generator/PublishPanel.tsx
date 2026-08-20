@@ -5,6 +5,8 @@ import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
 import { PUBLISH_PROVIDERS, type PublishProvider } from "@/lib/publish/types";
 import { cn } from "@/lib/cn";
+import { INPUT_CLASS, LABEL_CLASS, SELECT_CLASS } from "@/lib/ui";
+import { CollapsiblePanel } from "@/components/ui/Panel";
 
 export type PublishTargetView = {
   id: string;
@@ -47,20 +49,6 @@ const SECRET_FIELD: Record<
     needsUsername: false,
   },
 };
-
-const INPUT_CLASS =
-  "w-full min-w-0 rounded-lg border border-ink-700 bg-ink-850 px-3 py-2 text-sm " +
-  "text-ink-200 placeholder:text-ink-400 transition-colors hover:border-ink-600 " +
-  "focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 " +
-  "focus-visible:ring-accent/40";
-
-const SELECT_CLASS =
-  "h-10 w-full min-w-0 rounded-lg border border-ink-700 bg-ink-850 px-3 text-sm " +
-  "text-ink-200 transition-colors hover:border-ink-600 focus-visible:border-accent " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
-
-const LABEL_CLASS =
-  "mb-1.5 block text-xs font-medium uppercase tracking-wider text-ink-400";
 
 function describeError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
@@ -339,20 +327,26 @@ export function PublishPanel({
   }
 
   return (
-    <section
+    <CollapsiblePanel
       aria-label="Publish to CMS"
-      className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-accent">
-          Connected sites
-        </h2>
-        {!connectOpen && signedIn ? (
+      title="Connected sites"
+      summary={
+        !authAvailable
+          ? "unavailable here"
+          : !signedIn
+            ? "sign in to use"
+            : targets.length > 0
+              ? `${targets.length} connected`
+              : "WordPress or Ghost"
+      }
+      action={
+        !connectOpen && signedIn ? (
           <Button variant="secondary" size="sm" onClick={() => setConnectOpen(true)}>
             + Connect
           </Button>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
 
       {!authAvailable ? (
         <p className="mt-2 text-sm text-ink-400">Not available on this deployment.</p>
@@ -394,6 +388,6 @@ export function PublishPanel({
           ) : null}
         </div>
       )}
-    </section>
+    </CollapsiblePanel>
   );
 }

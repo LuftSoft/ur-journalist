@@ -35,6 +35,20 @@
 
   --color-danger: #e5675f;
 
+  /* Elevation + edge treatment. Dark UI reads as flat unless the top edge of a
+     surface catches a little light; these are the two values that do it, kept
+     as tokens so the light theme can invert them (a light card needs a
+     shadow, not a highlight) instead of every card hard-coding rgba(). */
+  --surface-highlight: rgba(255, 255, 255, 0.05);
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -28px rgba(0, 0, 0, 0.9);
+  --surface-shadow-lifted: 0 1px 2px rgba(0, 0, 0, 0.45), 0 26px 60px -30px rgba(0, 0, 0, 0.95);
+
+  /* The chevron a native <select> is missing once appearance:none removes its
+     own. Data URI rather than a wrapper element: every select in this app sits
+     in a different layout (grid cell, flex toolbar), and a wrapper <div> would
+     change each of them differently. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%237c7c8c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
@@ -55,6 +69,13 @@ html {
    there's no flash of the wrong theme. */
 :root[data-theme="light"] {
   color-scheme: light;
+  /* A light card sits *above* the page, so the cue inverts: no top highlight
+     to speak of, and a real (soft, short) drop shadow instead of the deep
+     one that only reads on black. */
+  --surface-highlight: rgba(255, 255, 255, 0.9);
+  --surface-shadow: 0 1px 2px rgba(28, 26, 23, 0.05), 0 12px 28px -20px rgba(28, 26, 23, 0.35);
+  --surface-shadow-lifted: 0 1px 3px rgba(28, 26, 23, 0.07), 0 20px 44px -22px rgba(28, 26, 23, 0.4);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2355524c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
   --color-ink-950: #fbfbfa;
   --color-ink-900: #f4f3f1;
   --color-ink-850: #eeece9;
@@ -71,6 +92,184 @@ body {
   background-color: var(--color-ink-950);
   color: var(--color-ink-200);
   font-family: var(--font-sans);
+  position: relative;
+}
+
+/* ------------------------------------------------------------- ambient light
+   A flat #0b0b0d page reads as "unstyled dark mode". One fixed, very low
+   contrast wash behind everything gives the surfaces something to sit in
+   without adding a single element to any component or a byte of JS.
+   `fixed` + `-z-10` + `pointer-events:none` means it never enters layout,
+   never scrolls, and never intercepts a click. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      60rem 34rem at 18% -8%,
+      color-mix(in oklab, var(--color-accent) 11%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      48rem 30rem at 92% 4%,
+      color-mix(in oklab, var(--color-accent) 5%, transparent),
+      transparent 70%
+    );
+}
+
+/* The light theme's near-white page needs far less of it — the same opacity
+   that reads as a faint glow on black reads as a stain on white. */
+:root[data-theme="light"] body::before {
+  background:
+    radial-gradient(
+      60rem 34rem at 18% -8%,
+      color-mix(in oklab, var(--color-accent) 14%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      48rem 30rem at 92% 4%,
+      color-mix(in oklab, var(--color-accent) 7%, transparent),
+      transparent 68%
+    );
+  opacity: 0.5;
+}
+
+/* -------------------------------------------------------------- primitives
+   In `@layer components` on purpose: an unlayered rule would outrank every
+   Tailwind utility, so `<div class="surface border-accent">` would silently
+   lose its border override. Inside the layer, utilities still win. */
+@layer components {
+  /* The one card treatment, replacing the hand-rolled
+     `rounded-2xl border border-ink-800 bg-ink-900/60 p-5` that six panels each
+     repeated with small drifts. */
+  .surface {
+    border-radius: 1rem;
+    border: 1px solid var(--color-ink-800);
+    background-color: color-mix(in oklab, var(--color-ink-900) 72%, transparent);
+    box-shadow:
+      inset 0 1px 0 var(--surface-highlight),
+      var(--surface-shadow);
+  }
+
+  /* Cards that respond to the pointer — feature tiles, draft rows. Transform
+     and shadow only; both stay off the layout path. */
+  .surface-lift {
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  .surface-lift:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-ink-700);
+    box-shadow:
+      inset 0 1px 0 var(--surface-highlight),
+      var(--surface-shadow-lifted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .surface-lift:hover {
+      transform: none;
+    }
+  }
+
+  /* Text inputs and textareas. */
+  .field {
+    width: 100%;
+    min-width: 0;
+    border-radius: 0.625rem;
+    border: 1px solid var(--color-ink-700);
+    background-color: color-mix(in oklab, var(--color-ink-850) 85%, transparent);
+    color: var(--color-ink-200);
+    font-size: 0.875rem;
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+  .field::placeholder {
+    color: var(--color-ink-500);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--color-ink-600);
+  }
+  .field:focus-visible {
+    outline: none;
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 22%, transparent);
+  }
+  .field:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* A native select minus its OS chrome. The chevron is a background image
+     rather than a sibling element so this drops into a grid cell and a flex
+     toolbar identically — see --select-chevron. */
+  .select-field {
+    appearance: none;
+    padding-right: 2.1rem;
+    background-image: var(--select-chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 0.7rem auto;
+  }
+  .select-field option {
+    background-color: var(--color-ink-900);
+    color: var(--color-ink-200);
+  }
+
+  /* The publish/export toolbar sits on the article's own always-light paper
+     surface, which does not follow the site theme — so its chevron can't use
+     the theme-flipping --select-chevron the way every other select does. */
+  .select-field-paper {
+    appearance: none;
+    padding-right: 1.8rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%236b6459' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 0.6rem auto;
+  }
+  .select-field-paper option {
+    background-color: #ffffff;
+    color: var(--color-paper-ink);
+  }
+
+  /* Section dividers. A flat 1px line across a 76rem page is the most
+     obvious "bootstrap default" tell there is; fading both ends costs
+     nothing and reads as considered. */
+  .rule {
+    height: 1px;
+    border: 0;
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--color-ink-800) 12%,
+      var(--color-ink-800) 88%,
+      transparent
+    );
+  }
+
+  /* Same line, drawn on top of a section that can't take an extra element —
+     replaces the `border-t border-ink-800` every landing section repeated. */
+  .rule-top {
+    position: relative;
+  }
+  .rule-top::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--color-ink-800) 8%,
+      var(--color-ink-800) 92%,
+      transparent
+    );
+  }
 }
 
 /* Cheap, targeted transition for the theme switch — colors only, never
