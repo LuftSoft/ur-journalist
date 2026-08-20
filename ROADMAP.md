@@ -21,7 +21,10 @@ refinement** landed 2026-08-20 on top of that: shared `Panel`/`AutoTextarea`
 primitives, a `StepRail` progress indicator, incomplete-draft detection for
 early-terminated article streams, and a `.surface`/`.field` CSS layer
 replacing six components' hand-rolled card/input styles (see the entry right
-after "Site-wide UI pass" below).
+after "Site-wide UI pass" below). **Direction D (repurpose)**, planned in
+`docs/growth-directions-ii.md`, is now also built and verified against a
+real model call (see its own entry after Direction C below) — Directions E
+and F from that same document are still just the plan, not started.
 
 **Next up, in order**:
 1. **Direction C, Task 3** (jobs table + Upstash QStash) — **blocked on the
@@ -702,6 +705,56 @@ shows in the build's route table as a dynamic function.
 **Not verified**: `/api/keys`'s own session-cookie round trip (unchanged gap
 from the pass above), and `/v1/articles` / `/v1/jobs/:id` — don't exist yet,
 blocked on Task 3/QStash as noted at the top of this file.
+
+#### D — Repurpose — **built, verified against a real model call**
+
+First of the three directions in `docs/growth-directions-ii.md`, picked up
+2026-08-20 in the order that document recommends (cheapest, no schema
+change, no dependency on anything else). E and F from the same document are
+still just the plan.
+
+- `lib/ai/schemas.ts` — `REPURPOSE_CHANNELS` (`x-thread`/`linkedin`/
+  `facebook`/`email-teaser`), `RepurposeRequestSchema`, and
+  `RepurposeResultSchema` with one optional field per channel.
+- `lib/ai/prompts.ts` — `repurposeSystemPrompt()`/`repurposeUserPrompt()`,
+  folding in `brandVoiceContext()` through the existing `briefContext()`
+  the same free way B1 did for every other route.
+- `app/api/repurpose/route.ts` — same shape of call as `/api/seo`:
+  `generateObject` on the "fast" tier, one call covers every requested
+  channel rather than one call per channel.
+- `components/generator/RepurposePanel.tsx` — checkboxes for the four
+  channels (all selected by default), a result card per channel with its
+  own copy button, using `Panel` from the Studio UI refinement. Wired into
+  `Studio.tsx` next to `SeoPanel`, same `step === "article"` gating. Not
+  persisted to the draft on purpose — see the doc's own "Decisions" note:
+  regenerating is one cheap fast-tier call, cheaper than a schema migration
+  for v1.
+
+**Bug found and fixed during verification, not visible from reading the
+code.** The first version gave the model one schema with every field
+optional and told it in the system prompt to "fill only the requested
+keys." A real call asking for `linkedin` + `email-teaser` came back with an
+unrequested `xThread` present and the requested `emailTeaser` silently
+missing — a prompt is a request, not a constraint, and the model followed
+neither instruction reliably. Fixed by building the schema per request
+instead: `repurposeResponseSchema(channels)` (`lib/ai/schemas.ts`) uses
+Zod's `.pick()` + `.required()` to hand the model a schema containing
+*only* the requested fields, all required, so it can neither emit a field
+it was never offered nor omit one that has no way to be marked absent. Two
+follow-up calls with the fixed schema — one 2-channel, one all 4 — both
+returned exactly the requested keys.
+
+Verified: `npx tsc --noEmit`, `npm run lint`, `npm run build` all pass
+clean. `npm run dev` on a real Gemini key (`.env.local`'s `AI_PROVIDER=
+google`), `POST /api/repurpose` called directly with a real brief and a
+real ~200-word article: confirmed correct field selection at 2 channels and
+at all 4, output respecting the schema's length caps, no repeated sentences
+across channels, no restated-title openings.
+
+**Not verified**: the UI panel itself through a browser — this pass, like
+the Studio UI refinement before it, ran without the Claude-in-Chrome
+extension connected, so `RepurposePanel`'s checkboxes, copy buttons, and
+layout were reviewed by reading the component, not clicked through live.
 
 ---
 

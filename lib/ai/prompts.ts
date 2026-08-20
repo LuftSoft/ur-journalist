@@ -1,4 +1,11 @@
-import type { Brief, BrandVoiceProfile, Language, Outline, VoicePerson } from "./schemas";
+import type {
+  Brief,
+  BrandVoiceProfile,
+  Language,
+  Outline,
+  RepurposeChannel,
+  VoicePerson,
+} from "./schemas";
 import { WORD_TARGETS } from "./schemas";
 
 const LANGUAGE_NAME: Record<Language, string> = {
@@ -222,4 +229,56 @@ export function brandVoiceExtractionUserPrompt(samples: string[]): string {
   return samples
     .map((sample, index) => `--- Sample ${index + 1} ---\n${sample}`)
     .join("\n\n");
+}
+
+const CHANNEL_BRIEF: Record<RepurposeChannel, string> = {
+  "x-thread":
+    "xThread — a thread of short, standalone posts (each under 280 characters). " +
+    "One idea per post. The first post is the hook: it must work with zero context, " +
+    "before anyone has seen the article. Do not number them (\"1/\", \"2/\") — the " +
+    "array order already carries that.",
+  linkedin:
+    "linkedin — a single longer-form post. More reflective and personal than the " +
+    "article itself, as if the author is sharing what they learned writing it, " +
+    "not restating it. A short line-broken paragraph structure reads better than " +
+    "one dense block.",
+  facebook:
+    "facebook — a single shorter, more conversational post than the LinkedIn one. " +
+    "Written to a general audience, not a professional one.",
+  "email-teaser":
+    "emailTeaser — subject (under 80 chars), preheader (the preview text after the " +
+    "subject, under 120 chars), and body (a short teaser under 600 chars that makes " +
+    "the case to click through, not a summary of the whole article).",
+};
+
+/**
+ * Which fields the model must fill is enforced by the schema itself
+ * (`repurposeResponseSchema` in lib/ai/schemas.ts builds one with exactly
+ * the requested fields, required) — this prompt only has to explain what
+ * each one should contain, not police which ones show up.
+ */
+export function repurposeSystemPrompt(channels: RepurposeChannel[]): string {
+  const requested = channels.map((channel) => `- ${CHANNEL_BRIEF[channel]}`).join("\n");
+
+  return `You turn a finished article into promotional copy for other channels,
+in the same language and voice as the article itself.
+
+What each requested field should contain:
+${requested}
+
+Each channel is its own piece of writing, not the article cut down. Do not
+reuse the same sentence across two channels. None of them should read like
+they were generated from a template — no "Check out my new article!", no
+restating the title as the first line.
+
+${HOUSE_STYLE}`;
+}
+
+export function repurposeUserPrompt(brief: Brief, article: string): string {
+  // The full article matters here — repurposing needs the actual substance,
+  // not just the opening the SEO call gets away with excerpting.
+  return `${briefContext(brief)}
+
+Article:
+${article}`;
 }

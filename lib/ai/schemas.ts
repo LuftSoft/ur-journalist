@@ -121,6 +121,90 @@ export const SeoMetaSchema = z.object({
 
 export type SeoMeta = z.infer<typeof SeoMetaSchema>;
 
+// ------------------------------------------------------------- repurposing
+
+export const REPURPOSE_CHANNELS = [
+  "x-thread",
+  "linkedin",
+  "facebook",
+  "email-teaser",
+] as const;
+
+export type RepurposeChannel = (typeof REPURPOSE_CHANNELS)[number];
+
+export const RepurposeRequestSchema = z.object({
+  brief: BriefSchema,
+  article: z.string().min(50).max(30_000),
+  channels: z
+    .array(z.enum(REPURPOSE_CHANNELS))
+    .min(1)
+    .max(REPURPOSE_CHANNELS.length),
+});
+
+/**
+ * One field per channel, all optional — a single call fills only the ones
+ * the caller asked for (see repurposeSystemPrompt), so requesting two
+ * channels costs one round trip and one read of the article, not two.
+ */
+export const RepurposeResultSchema = z.object({
+  xThread: z
+    .array(z.string().trim().min(1).max(280))
+    .max(10)
+    .optional()
+    .describe("A thread of standalone, numbered-free tweets, each under 280 characters"),
+  linkedin: z
+    .string()
+    .trim()
+    .min(1)
+    .max(3000)
+    .optional()
+    .describe("A single LinkedIn post, longer-form and more reflective than the other channels"),
+  facebook: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .optional()
+    .describe("A single Facebook post, conversational, shorter than the LinkedIn version"),
+  emailTeaser: z
+    .object({
+      subject: z.string().trim().min(1).max(80),
+      preheader: z.string().trim().min(1).max(120),
+      body: z.string().trim().min(1).max(600),
+    })
+    .optional()
+    .describe("A teaser for a newsletter that links out to the full article"),
+});
+
+export type RepurposeResult = z.infer<typeof RepurposeResultSchema>;
+
+const REPURPOSE_FIELD: Record<RepurposeChannel, keyof RepurposeResult> = {
+  "x-thread": "xThread",
+  linkedin: "linkedin",
+  facebook: "facebook",
+  "email-teaser": "emailTeaser",
+};
+
+/**
+ * The schema actually sent to the model for one request — only the fields
+ * for the requested channels, all required.
+ *
+ * A first version left every field optional on the one shared schema and
+ * asked the system prompt to "fill only the requested keys". Verified
+ * against a real model call, not caught by reading the code: asked for
+ * `linkedin` + `email-teaser`, it returned an unrequested `xThread` and
+ * silently dropped the requested `emailTeaser`. A prompt is a request; a
+ * schema with exactly the right keys, marked required, is a constraint —
+ * the model cannot emit a field that was never offered to it, and cannot
+ * skip one that has no way to be marked absent.
+ */
+export function repurposeResponseSchema(channels: RepurposeChannel[]) {
+  const shape = Object.fromEntries(
+    channels.map((channel) => [REPURPOSE_FIELD[channel], true]),
+  ) as Record<(typeof REPURPOSE_FIELD)[RepurposeChannel], true>;
+  return RepurposeResultSchema.pick(shape).required();
+}
+
 export const DEFAULT_BRIEF: Brief = {
   topic: "",
   audience: "",

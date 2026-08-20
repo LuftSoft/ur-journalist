@@ -10,6 +10,7 @@ import { ExportBar } from "@/components/generator/ExportBar";
 import { OutlineEditor } from "@/components/generator/OutlineEditor";
 import { PublishButton } from "@/components/generator/PublishButton";
 import { PublishPanel, type PublishTargetView } from "@/components/generator/PublishPanel";
+import { RepurposePanel } from "@/components/generator/RepurposePanel";
 import { SeoPanel } from "@/components/generator/SeoPanel";
 import { StepRail, type Step } from "@/components/generator/StepRail";
 import { TopicForm } from "@/components/generator/TopicForm";
@@ -22,6 +23,8 @@ import {
   type Brief,
   type BrandVoiceProfile,
   type Outline,
+  type RepurposeChannel,
+  type RepurposeResult,
   type SeoMeta,
 } from "@/lib/ai/schemas";
 import type { ApiKey } from "@/lib/api-keys/store";
@@ -78,6 +81,9 @@ export function Studio() {
   const [seo, setSeo] = useState<SeoMeta | null>(null);
   const [seoLoading, setSeoLoading] = useState(false);
   const [seoError, setSeoError] = useState<string | null>(null);
+  const [repurposed, setRepurposed] = useState<RepurposeResult | null>(null);
+  const [repurposeLoading, setRepurposeLoading] = useState(false);
+  const [repurposeError, setRepurposeError] = useState<string | null>(null);
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
   const [publications, setPublications] = useState<
     Record<string, DocumentPublication>
@@ -384,6 +390,8 @@ export function Studio() {
     setArticle("");
     setSeo(null);
     setSeoError(null);
+    setRepurposed(null);
+    setRepurposeError(null);
     setPublications({});
     startNewDraft(brief);
     setStep("outline");
@@ -409,6 +417,8 @@ export function Studio() {
     setStep("article");
     setSeo(null);
     setSeoError(null);
+    setRepurposed(null);
+    setRepurposeError(null);
     const text = await articleStream.start({
       url: "/api/article",
       body: { brief, outline },
@@ -451,6 +461,28 @@ export function Studio() {
     }
   }
 
+  async function generateRepurpose(channels: RepurposeChannel[]) {
+    if (!article) return;
+    setRepurposeLoading(true);
+    setRepurposeError(null);
+    try {
+      const response = await fetch("/api/repurpose", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ brief, article, channels }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+      setRepurposed(payload as RepurposeResult);
+    } catch (caught) {
+      setRepurposeError(
+        caught instanceof Error ? caught.message : "Something went wrong.",
+      );
+    } finally {
+      setRepurposeLoading(false);
+    }
+  }
+
   function resetWorkspace() {
     outlineStream.clear();
     articleStream.reset();
@@ -459,6 +491,8 @@ export function Studio() {
     setArticle("");
     setSeo(null);
     setSeoError(null);
+    setRepurposed(null);
+    setRepurposeError(null);
     setPublications({});
     setStep("brief");
   }
@@ -578,6 +612,16 @@ export function Studio() {
               error={seoError}
               canGenerate={Boolean(article) && !articleStream.isStreaming}
               onGenerate={generateSeo}
+            />
+          ) : null}
+
+          {step === "article" ? (
+            <RepurposePanel
+              result={repurposed}
+              isLoading={repurposeLoading}
+              error={repurposeError}
+              canGenerate={Boolean(article) && !articleStream.isStreaming}
+              onGenerate={generateRepurpose}
             />
           ) : null}
 

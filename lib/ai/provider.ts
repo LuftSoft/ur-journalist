@@ -89,6 +89,9 @@ export const TOKEN_CAPS = {
   chat: 400,
   // A structured profile, same shape of call as outline — short and capped.
   brandVoice: 700,
+  // Up to 4 channels in one call (thread + linkedin + facebook + email), so
+  // this sits well above the single-field caps above.
+  repurpose: 1400,
 } as const;
 
 function missingKeyReason(): string | null {
