@@ -23,8 +23,11 @@ early-terminated article streams, and a `.surface`/`.field` CSS layer
 replacing six components' hand-rolled card/input styles (see the entry right
 after "Site-wide UI pass" below). **Direction D (repurpose)**, planned in
 `docs/growth-directions-ii.md`, is now also built and verified against a
-real model call (see its own entry after Direction C below) — Directions E
-and F from that same document are still just the plan, not started.
+real model call (see its own entry after Direction C below). **Direction F
+v1 (usage dashboard)** is built and verified against a real local Postgres
+and a real signed-in browser session (its own entry right after D's).
+Direction E (scheduled publish) is still just the plan, gated on Direction
+C Task 3/QStash as that document itself says.
 
 **Next up, in order**:
 1. **Direction C, Task 3** (jobs table + Upstash QStash) — **blocked on the
@@ -755,6 +758,99 @@ across channels, no restated-title openings.
 the Studio UI refinement before it, ran without the Claude-in-Chrome
 extension connected, so `RepurposePanel`'s checkboxes, copy buttons, and
 layout were reviewed by reading the component, not clicked through live.
+
+#### F, v1 — Usage dashboard — **built, verified against a real Postgres and a real browser session**
+
+Second of `docs/growth-directions-ii.md`'s directions, same day. Deviates
+from that document's own mechanics section in one deliberate way: the plan
+described a client-fetched `/api/usage` route feeding a client-rendered
+page, matching how `Studio.tsx` reads other signed-in-only data. Built
+instead as a **server component reading Supabase directly** — `/app/usage`
+has no client state to keep in sync and nothing else to reuse the read from
+yet, so a route existing purely to shuttle JSON between two halves of the
+same request would have been the abstraction this project's own comments
+elsewhere warn against adding before it's shared twice.
+
+- `lib/usage.ts` — `loadUsageSummary(userId)` queries `generation_events`
+  (written since Phase 2 by `lib/quota.ts`'s `recordUsage()`; nothing new
+  written here) for the last 30 days, and `summarizeGenerationEvents()`
+  builds zero-filled day buckets (UTC calendar days — a known v1
+  simplification, not a bug: fixing it needs a visitor timezone the request
+  doesn't carry) plus a kind breakdown sorted by count. The two are
+  deliberately separate functions: the aggregation is pure and testable
+  standalone, the fetch needs a request context (`serverSupabase()` reads
+  cookies) that only Next itself can provide.
+- `app/app/usage/page.tsx` — plain server component, zero "use client".
+  `DayChart` renders 30 SVG bars server-side with no client JS at all —
+  nothing in it is interactive, so a client boundary would only have cost,
+  never bought anything.
+- `components/auth/AuthPanel.tsx` — one link, "Usage", next to "Sign out"
+  in the signed-in state. The only discoverability path; no nav-bar entry,
+  to avoid cluttering the marketing nav with a link anonymous visitors can't
+  use.
+- `scripts/verify-usage.mjs` — new verify script, same shape as the
+  existing `verify-*-rls.mjs` scripts. Deliberately does **not** import
+  `summarizeGenerationEvents` from `lib/usage.ts`: that file imports
+  `@/lib/supabase/server`, which only resolves under Next's own bundler, so
+  every script in this directory keeps itself self-contained instead (a
+  short duplicated copy, with a comment pointing back to keep the two in
+  sync). RLS on `generation_events` isn't re-verified here — that's already
+  `scripts/verify-rls.mjs`'s job, unchanged by this feature; this script is
+  about the aggregation math specifically.
+
+**Two bugs found during verification, neither visible from reading the code:**
+
+1. **The verify script's own first assertion was wrong**, not the app: it
+   asserted the oldest 30-day bucket would be empty, when the test had
+   deliberately seeded a row exactly 29 days old — that row correctly
+   landed in the oldest bucket, and the *assertion* was checking for the
+   opposite of what the test itself set up. Caught by reading the actual
+   failure output rather than trusting a red/green result at face value;
+   fixed by asserting the real seeded positions (oldest bucket, today,
+   5-days-ago, and one untouched day in between) instead of a guess.
+2. **A real hydration-mismatch bug in `DayChart`**, reproducing on
+   *every* load, not intermittently — caught only by actually driving a
+   signed-in session through a real browser (magic-link sign-in via local
+   Supabase's Mailpit, not simulated). Each bar's `<title>` tooltip was
+   written as multiple JSX expression children across several source
+   lines (`{day.date}: {day.count} generation{...}`) — harmless inside
+   regular HTML, where whitespace collapses, but SVG text content is
+   whitespace-significant, and the server and client SVG serializers
+   disagreed on the whitespace the line breaks introduced. First suspected
+   (wrongly) to be a `Date.now()` timing race from Next 16's new instant-navigation
+   prefetching — `node_modules/next/dist/docs/01-app/02-guides/instant-navigation.md`
+   was read looking for exactly that, per this repo's own `AGENTS.md`
+   instruction to check version-specific docs before assuming
+   training-data behavior still holds — but the project doesn't have
+   `cacheComponents` enabled, so that feature isn't even active here; the
+   server log showed one real render per request, and raw SSR HTML fetched
+   directly always contained the correct value, which ruled out a timing
+   race and pointed at serialization instead. Fixed by collapsing each
+   tooltip to one pre-computed string (`` `${day.date}: ${day.count}
+   generation${...}` ``) passed as a single `<title>` child — confirmed
+   clean across three consecutive real page loads afterward, with zero
+   console errors.
+
+Verified: `npx tsc --noEmit`, `npm run lint`, `npm run build` all pass
+clean. `npx supabase db reset --local` against a real local Postgres, then
+`node scripts/verify-usage.mjs` — 10/10 assertions passing, including the
+30-day window boundary (a row exactly 29 days old included, one exactly 40
+days old excluded) and zero-fill correctness on an untouched day. Full
+magic-link round trip through a real signed-in browser session (Mailpit
+capturing the real email, not an admin-generated shortcut — an
+admin-generated link turned out to produce an implicit-flow token this
+app's PKCE-based `/auth/callback` can't consume, which is itself worth
+knowing rather than assuming next time a script needs a throwaway signed-in
+session): `/app/usage` correctly showed "Sign in to see usage" signed out,
+then the real seeded chart and kind breakdown signed in, in both dark and
+light theme, with the hydration bug above caught and fixed in the process.
+Re-verified afterward against `next build && next start` (real production
+mode, not dev) with a second real magic-link sign-in through Mailpit — same
+clean result, zero console errors on repeated loads, same correct chart and
+kind breakdown.
+
+**Not built yet**: the per-API-key extension (v1.1) and token/cost estimate
+(v2) from `docs/growth-directions-ii.md` remain unbuilt, as planned.
 
 ---
 

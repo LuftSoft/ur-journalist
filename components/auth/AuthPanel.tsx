@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
@@ -45,6 +46,12 @@ export function AuthPanel() {
         <span className="min-w-0 truncate text-sm text-ink-400">
           {user.email}
         </span>
+        <Link
+          href="/app/usage"
+          className="text-sm text-ink-400 underline decoration-ink-700 underline-offset-2 transition-colors hover:text-accent hover:decoration-accent"
+        >
+          Usage
+        </Link>
         <Button
           variant="secondary"
           size="sm"
