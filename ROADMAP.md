@@ -348,6 +348,8 @@ Recommended order — **CMS publish → brand voice → public API → team work
 
 Automation (n8n / Zapier / Make) is not a separate direction — it falls out of the public API almost for free, and building it first means writing auth and job handling three times in three vendors' formats.
 
+Three more directions, **planned but not started**, in [`docs/growth-directions-ii.md`](docs/growth-directions-ii.md): repurpose (one article → social/email formats), scheduled publish (gated on Direction C Task 3 / QStash existing first), and a usage dashboard. Recommended order there: repurpose → usage dashboard v1 → scheduled publish.
+
 #### B1 — Brand voice — **built, verified against a real stack**
 
 Built out of order relative to the recommendation above (CMS publishing is
