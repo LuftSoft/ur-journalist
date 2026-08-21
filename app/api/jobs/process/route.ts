@@ -92,4 +92,17 @@ async function handler(req: Request): Promise<Response> {
   return new Response(null, { status: 200 });
 }
 
-export const POST = verifySignatureAppRouter(handler);
+// verifySignatureAppRouter() throws synchronously — at module load, not at
+// request time — when neither devMode nor both signing keys are present. It
+// runs at the top level here, so an unconfigured deploy would otherwise fail
+// `next build` itself while collecting this route's page data, not just this
+// one route at request time. Guarded the same way lib/jobs/queue.ts's
+// qstashConfigured() guards the producer side: missing config degrades this
+// route to a 503, it doesn't take down the whole build.
+const qstashSigningConfigured =
+  process.env.QSTASH_DEV === "true" ||
+  Boolean(process.env.QSTASH_CURRENT_SIGNING_KEY && process.env.QSTASH_NEXT_SIGNING_KEY);
+
+export const POST = qstashSigningConfigured
+  ? verifySignatureAppRouter(handler)
+  : async () => new Response(null, { status: 503 });
