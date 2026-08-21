@@ -852,6 +852,72 @@ kind breakdown.
 **Not built yet**: the per-API-key extension (v1.1) and token/cost estimate
 (v2) from `docs/growth-directions-ii.md` remain unbuilt, as planned.
 
+#### i18n infrastructure + brand redesign — **built, verified**
+
+Two asks done together (2026-08-20). Not a phase from the original plan —
+a cross-cutting pass across what Phases 1–4 had already built, same
+category as the "Site-wide UI pass" and "Studio UI refinement" above.
+
+- **i18n (`next-intl`), English-only, message-catalog architecture —
+  deliberately *not* `/[locale]/` URL routing.** The site is 100% English
+  today, so the two viable shapes were: (a) full `app/[locale]/` routing
+  now, which means merging `next-intl`'s middleware into `proxy.ts`'s
+  Supabase session-refresh logic — the exact area Phase 2's verification
+  pass above already found one real origin/redirect bug in — for zero
+  visible benefit with one locale; or (b) messages-only now, add routing as
+  its own focused pass whenever a second locale is actually confirmed.
+  Chose (b). `i18n/request.ts` fixes `locale: "en"` and carries the full
+  reasoning in its own comment (including *why* — this note is what that
+  comment points back to). `messages/en.json` holds ~350 strings across
+  ~30 files (every component under `components/generator/*`, the landing
+  page and `lib/landing/content.ts`, Navbar, auth, chat widget, usage
+  dashboard, and the server-side error strings in `lib/guard.ts` /
+  `lib/ai/provider.ts` / the publish and lead routes). Consolidated four
+  duplicated hand-rolled `timeAgo`/`relativeTime` functions
+  (`PublishButton`, `PublishPanel`, `ApiKeysPanel`, `DraftList`) into one
+  `lib/hooks/useRelativeTime.ts` wrapping `next-intl`'s formatter in the
+  process. Deliberately left untranslated: `/api/v1/outlines`'s own error
+  strings (external developer-facing API contract, not a page a browser
+  user reads) and `ChatWidget.tsx`'s bilingual EN/VI buying-intent regex
+  (reads the *visitor's* message, not UI copy).
+  - **Next step, when it's actually needed**: restructure `app/` under
+    `app/[locale]/` (`i18n/routing.ts` + `i18n/navigation.ts` per
+    `next-intl`'s own App Router convention), merge its middleware into
+    `proxy.ts` (the two pieces of logic — Supabase cookie refresh and
+    locale negotiation — have to live in one exported `proxy()` function;
+    Next only supports one), and re-point `app/sitemap.ts`/`app/robots.ts`
+    at the locale list. With `localePrefix: "as-needed"` and `en` as the
+    default locale, today's URLs (`/`, `/app`, `/app/usage`) would stay
+    unprefixed even after this lands — only a second locale would ever
+    show a `/xx/` prefix. Not started.
+- **Brand redesign from `.claude/template/palette.pdf`.** The site's whole
+  accent identity lived in three hex lines in `app/globals.css`'s `@theme`
+  block, so this was a token swap, not a component rewrite. Dark theme
+  (default) steps the brand red up to 400/300/800 per the palette's own
+  "on dark grounds the base red loses contrast" guidance; light theme gets
+  the full-strength 500/200/700 pairing the palette treats as primary.
+  Added `--color-success`/`-warning`/`-info` (the palette's signal colors,
+  not yet adopted into any specific status indicator — available for the
+  next one that needs it) and kept `--color-danger` deliberately separate
+  from the brand accent, per the palette's own "one red voice per surface"
+  rule. `docs/brand-foundations.md` distills the full palette (swatch
+  table, token mapping, Do/Don't) so future UI work doesn't need to reopen
+  the PDF; `CLAUDE.md` now points there before any UI change.
+
+Verified: `pnpm lint` and `pnpm build` clean after every batch. Driven
+through a real `pnpm dev` on 5678 (the Claude-in-Chrome extension was not
+connected this session, so verification was `curl` against the rendered
+HTML/CSS rather than a live browser): `/`, `/app`, `/app/usage`,
+`robots.txt`, `sitemap.xml` all 200, no raw translation keys leaking into
+rendered markup (grepped for `namespace.key`-shaped literal text), and the
+compiled CSS confirmed via `grep` — old accent hex (`#e0a33e`) gone, new
+brand-red hexes (`#d66466` dark, `#c2141b` light) present. Dev server log
+checked clean of runtime errors/warnings across all requests. **Not
+verified**: an actual browser render (no live click-through this session —
+same tooling gap "Studio UI refinement" above hit), so contrast/legibility
+of the new red accent was checked against the palette's own stated AA
+ratios, not eyeballed on screen.
+
 ---
 
 ## 8. Portfolio integration

@@ -1,6 +1,7 @@
 "use client";
 
 import { useObject } from "@ai-sdk/react";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiKeysPanel } from "@/components/generator/ApiKeysPanel";
 import { ArticleView } from "@/components/generator/ArticleView";
@@ -74,6 +75,7 @@ function viewFromPartial(
 }
 
 export function Studio() {
+  const t = useTranslations("studio.shell");
   const [brief, setBrief] = useState<Brief>(DEFAULT_BRIEF);
   const [step, setStep] = useState<Step>("brief");
   const [outline, setOutline] = useState<Outline | null>(null);
@@ -151,9 +153,9 @@ export function Studio() {
       setDrafts(await store.list());
       setStoreError(null);
     } catch (caught) {
-      setStoreError(describeError(caught, "Could not load drafts."));
+      setStoreError(describeError(caught, t("couldNotLoadDrafts")));
     }
-  }, [store]);
+  }, [store, t]);
 
   // Same load-on-identity-change shape as the drafts effect below: fires on
   // sign in/out. When signed out there's no store to list from, so it
@@ -211,13 +213,13 @@ export function Studio() {
       body: JSON.stringify(input),
     });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    if (!response.ok) throw new Error(payload?.error ?? t("requestFailed"));
     setPublishTargets((current) => [payload as PublishTargetView, ...current]);
   }
 
   async function disconnectPublishTarget(id: string) {
     const response = await fetch(`/api/publish/targets/${id}`, { method: "DELETE" });
-    if (!response.ok) throw new Error("Could not disconnect the site.");
+    if (!response.ok) throw new Error(t("couldNotDisconnectSite"));
     setPublishTargets((current) => current.filter((target) => target.id !== id));
   }
 
@@ -226,7 +228,7 @@ export function Studio() {
       method: "POST",
     });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    if (!response.ok) throw new Error(payload?.error ?? t("requestFailed"));
     setPublishTargets((current) =>
       current.map((target) =>
         target.id === id
@@ -267,7 +269,7 @@ export function Studio() {
       body: JSON.stringify({ name }),
     });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    if (!response.ok) throw new Error(payload?.error ?? t("requestFailed"));
     const { secret, ...key } = payload as ApiKey & { secret: string };
     setApiKeys((current) => [key as ApiKey, ...current]);
     return { secret };
@@ -275,7 +277,7 @@ export function Studio() {
 
   async function revokeApiKey(id: string) {
     const response = await fetch(`/api/keys/${id}`, { method: "DELETE" });
-    if (!response.ok) throw new Error("Could not revoke the key.");
+    if (!response.ok) throw new Error(t("couldNotRevokeKey"));
     setApiKeys((current) =>
       current.map((key) => (key.id === id ? { ...key, revokedAt: Date.now() } : key)),
     );
@@ -293,7 +295,7 @@ export function Studio() {
       body: JSON.stringify({ samples }),
     });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+    if (!response.ok) throw new Error(payload?.error ?? t("requestFailed"));
     return payload as BrandVoiceProfile;
   }
 
@@ -302,7 +304,7 @@ export function Studio() {
     name: string;
     profile: BrandVoiceProfile;
   }): Promise<void> {
-    if (!brandVoiceStore) throw new Error("Sign in to save a brand voice.");
+    if (!brandVoiceStore) throw new Error(t("signInToSaveBrandVoice"));
     await brandVoiceStore.save(voice);
     setBrandVoices(await brandVoiceStore.list());
   }
@@ -327,12 +329,12 @@ export function Studio() {
       })
       .catch((caught: unknown) => {
         if (cancelled) return;
-        setStoreError(describeError(caught, "Could not load drafts."));
+        setStoreError(describeError(caught, t("couldNotLoadDrafts")));
       });
     return () => {
       cancelled = true;
     };
-  }, [store]);
+  }, [store, t]);
 
   // Autosave, debounced, and never mid-stream — persisting a half-written
   // article on every token would hammer the database and store garbage.
@@ -351,12 +353,12 @@ export function Studio() {
           setStoreError(null);
         })
         .catch((caught: unknown) => {
-          setStoreError(describeError(caught, "Could not save the draft."));
+          setStoreError(describeError(caught, t("couldNotSaveDraft")));
         });
     }, AUTOSAVE_DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, [activeId, busy, outline, article, seo, brief, publications, store]);
+  }, [activeId, busy, outline, article, seo, brief, publications, store, t]);
 
   // Signing in is usually something people do *because* they just wrote
   // something worth keeping. Carry the open draft into the account store rather
@@ -374,9 +376,9 @@ export function Studio() {
       .then(() => store.list())
       .then((list) => setDrafts(list))
       .catch((caught: unknown) => {
-        setStoreError(describeError(caught, "Could not save the draft."));
+        setStoreError(describeError(caught, t("couldNotSaveDraft")));
       });
-  }, [store]);
+  }, [store, t]);
 
   function startNewDraft(nextBrief: Brief) {
     const draft = newDraft(nextBrief);
@@ -450,11 +452,11 @@ export function Studio() {
         body: JSON.stringify({ brief, article }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+      if (!response.ok) throw new Error(payload?.error ?? t("requestFailed"));
       setSeo(payload as SeoMeta);
     } catch (caught) {
       setSeoError(
-        caught instanceof Error ? caught.message : "Something went wrong.",
+        caught instanceof Error ? caught.message : t("somethingWentWrong"),
       );
     } finally {
       setSeoLoading(false);
@@ -472,11 +474,11 @@ export function Studio() {
         body: JSON.stringify({ brief, article, channels }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Request failed.");
+      if (!response.ok) throw new Error(payload?.error ?? t("requestFailed"));
       setRepurposed(payload as RepurposeResult);
     } catch (caught) {
       setRepurposeError(
-        caught instanceof Error ? caught.message : "Something went wrong.",
+        caught instanceof Error ? caught.message : t("somethingWentWrong"),
       );
     } finally {
       setRepurposeLoading(false);
@@ -530,7 +532,7 @@ export function Studio() {
       setStep(draft.article ? "article" : draft.outline ? "outline" : "brief");
     } catch (caught) {
       setStoreError(
-        caught instanceof Error ? caught.message : "Could not open the draft.",
+        caught instanceof Error ? caught.message : t("couldNotOpenDraft"),
       );
     }
   }
@@ -542,7 +544,7 @@ export function Studio() {
       await reloadDrafts();
     } catch (caught) {
       setStoreError(
-        caught instanceof Error ? caught.message : "Could not delete the draft.",
+        caught instanceof Error ? caught.message : t("couldNotDeleteDraft"),
       );
     }
   }
@@ -572,7 +574,7 @@ export function Studio() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
-          <Panel aria-label="Article brief" title="Step 1 — the brief">
+          <Panel aria-label={t("articleBrief")} title={t("step1")}>
             <TopicForm
               brief={brief}
               onChange={setBrief}
@@ -642,7 +644,7 @@ export function Studio() {
           <div className="mt-3 flex min-w-0 flex-col gap-2.5">
             <div className="flex items-center gap-3 px-1">
               <span className="text-[0.7rem] font-medium uppercase tracking-wider text-ink-600">
-                Workspace
+                {t("workspace")}
               </span>
               <hr className="rule flex-1" />
             </div>
@@ -727,11 +729,12 @@ export function Studio() {
  * article arrives and the promise is visible rather than written out.
  */
 function EmptyPaper() {
+  const t = useTranslations("studio.shell");
   return (
     <div className="overflow-hidden rounded-2xl border border-paper-edge bg-paper shadow-[0_1px_2px_rgba(0,0,0,0.3),0_24px_60px_-30px_rgba(0,0,0,0.8)]">
       <div className="border-b border-paper-edge/70 bg-white/40 px-5 py-2.5">
         <p className="font-mono text-[0.7rem] uppercase tracking-wider text-paper-muted">
-          Nothing written yet
+          {t("nothingWrittenYet")}
         </p>
       </div>
 
@@ -772,9 +775,7 @@ function EmptyPaper() {
       </div>
 
       <p className="border-t border-paper-edge/70 bg-white/40 px-6 py-4 text-center text-[0.8rem] leading-relaxed text-paper-muted sm:px-10">
-        Describe a topic, approve the outline, and it gets written section by
-        section — so you keep control of the shape before a single sentence is
-        generated.
+        {t("emptyPaperBody")}
       </p>
     </div>
   );

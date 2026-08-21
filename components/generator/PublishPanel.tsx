@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
+import { useRelativeTime } from "@/lib/hooks/useRelativeTime";
 import { PUBLISH_PROVIDERS, type PublishProvider } from "@/lib/publish/types";
 import { cn } from "@/lib/cn";
 import { INPUT_CLASS, LABEL_CLASS, SELECT_CLASS } from "@/lib/ui";
@@ -18,50 +20,11 @@ export type PublishTargetView = {
   lastVerifyError: string | null;
 };
 
-const PROVIDER_LABEL: Record<PublishProvider, string> = {
-  wordpress: "WordPress",
-  ghost: "Ghost",
-};
-
 // Both have real connectors (lib/publish/wordpress.ts, lib/publish/ghost.ts).
 const AVAILABLE_PROVIDERS: PublishProvider[] = ["wordpress", "ghost"];
 
-/**
- * Ghost's Admin API Key is self-contained (`id:secret`) — there's no
- * separate username the way WordPress's application password needs one.
- * Per-provider copy for the two fields that mean different things depending
- * on which CMS is selected.
- */
-const SECRET_FIELD: Record<
-  PublishProvider,
-  { label: string; placeholder: string; hint: string; needsUsername: boolean }
-> = {
-  wordpress: {
-    label: "Application password",
-    placeholder: "xxxx xxxx xxxx xxxx xxxx xxxx",
-    hint: "WordPress → Users → Profile → Application Passwords. Not your account password.",
-    needsUsername: true,
-  },
-  ghost: {
-    label: "Admin API Key",
-    placeholder: "64-char-id:64-char-secret",
-    hint: "Ghost Admin → Settings → Integrations → Add custom integration → Admin API Key.",
-    needsUsername: false,
-  },
-};
-
 function describeError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
-}
-
-function timeAgo(ms: number): string {
-  const diff = Date.now() - ms;
-  const minutes = Math.round(diff / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }
 
 function ConnectForm({
@@ -81,6 +44,8 @@ function ConnectForm({
   connecting: boolean;
   error: string | null;
 }) {
+  const t = useTranslations("studio.publishPanel");
+  const tCommon = useTranslations("common");
   const ids = useId();
   const [provider, setProvider] = useState<PublishProvider>("wordpress");
   const [name, setName] = useState("");
@@ -88,7 +53,18 @@ function ConnectForm({
   const [username, setUsername] = useState("");
   const [secret, setSecret] = useState("");
 
-  const secretField = SECRET_FIELD[provider];
+  /**
+   * Ghost's Admin API Key is self-contained (`id:secret`) — there's no
+   * separate username the way WordPress's application password needs one.
+   * Per-provider copy for the two fields that mean different things
+   * depending on which CMS is selected.
+   */
+  const secretField = {
+    label: t(`secretField.${provider}.label`),
+    placeholder: t(`secretField.${provider}.placeholder`),
+    hint: t(`secretField.${provider}.hint`),
+    needsUsername: provider === "wordpress",
+  };
   const canSubmit =
     siteUrl.trim().length > 0 &&
     secret.trim().length > 0 &&
@@ -98,7 +74,7 @@ function ConnectForm({
     <div className="flex flex-col gap-4">
       <div>
         <label htmlFor={`${ids}-provider`} className={LABEL_CLASS}>
-          CMS
+          {t("cms")}
         </label>
         <select
           id={`${ids}-provider`}
@@ -112,8 +88,8 @@ function ConnectForm({
               value={value}
               disabled={!AVAILABLE_PROVIDERS.includes(value)}
             >
-              {PROVIDER_LABEL[value]}
-              {AVAILABLE_PROVIDERS.includes(value) ? "" : " — coming soon"}
+              {t(`providerLabel.${value}`)}
+              {AVAILABLE_PROVIDERS.includes(value) ? "" : t("comingSoon")}
             </option>
           ))}
         </select>
@@ -121,7 +97,7 @@ function ConnectForm({
 
       <div>
         <label htmlFor={`${ids}-name`} className={LABEL_CLASS}>
-          Label <span className="normal-case text-ink-600">— optional</span>
+          {t("label")} <span className="normal-case text-ink-600">— {t("optional")}</span>
         </label>
         <input
           id={`${ids}-name`}
@@ -130,13 +106,13 @@ function ConnectForm({
           className={INPUT_CLASS}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Client's blog"
+          placeholder={t("labelPlaceholder")}
         />
       </div>
 
       <div>
         <label htmlFor={`${ids}-site-url`} className={LABEL_CLASS}>
-          Site URL
+          {t("siteUrl")}
         </label>
         <input
           id={`${ids}-site-url`}
@@ -153,7 +129,7 @@ function ConnectForm({
       {secretField.needsUsername ? (
         <div>
           <label htmlFor={`${ids}-username`} className={LABEL_CLASS}>
-            Username
+            {t("username")}
           </label>
           <input
             id={`${ids}-username`}
@@ -200,10 +176,10 @@ function ConnectForm({
             })
           }
         >
-          {connecting ? "Testing connection…" : "Test & connect"}
+          {connecting ? t("testingConnection") : t("testAndConnect")}
         </Button>
         <Button variant="secondary" size="sm" disabled={connecting} onClick={onCancel}>
-          Cancel
+          {tCommon("cancel")}
         </Button>
       </div>
     </div>
@@ -223,11 +199,17 @@ function TargetRow({
   disconnecting: boolean;
   reverifying: boolean;
 }) {
+  const t = useTranslations("studio.publishPanel");
+  const relativeTime = useRelativeTime();
+
   const status = target.lastVerifyError
-    ? { label: "Connection failed", tone: "text-danger" }
+    ? { label: t("connectionFailed"), tone: "text-danger" }
     : target.lastVerifiedAt
-      ? { label: `Verified ${timeAgo(target.lastVerifiedAt)}`, tone: "text-ink-500" }
-      : { label: "Not verified yet", tone: "text-ink-500" };
+      ? {
+          label: t("verified", { time: relativeTime(target.lastVerifiedAt) }),
+          tone: "text-ink-500",
+        }
+      : { label: t("notVerifiedYet"), tone: "text-ink-500" };
 
   return (
     <li className="group rounded-lg border border-transparent px-2.5 py-2 transition-colors hover:border-ink-700 hover:bg-ink-850">
@@ -235,7 +217,7 @@ function TargetRow({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm text-ink-200">{target.name}</p>
           <p className="truncate text-xs text-ink-500">
-            {PROVIDER_LABEL[target.provider]} · {target.siteUrl}
+            {t(`providerLabel.${target.provider}`)} · {target.siteUrl}
           </p>
         </div>
         <Button
@@ -245,7 +227,7 @@ function TargetRow({
           className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
           onClick={() => onReverify(target.id)}
         >
-          {reverifying ? "Checking…" : "Re-verify"}
+          {reverifying ? t("checking") : t("reverify")}
         </Button>
         <Button
           variant="ghost"
@@ -281,6 +263,8 @@ export function PublishPanel({
   onDisconnect: (id: string) => Promise<void>;
   onReverify: (id: string) => Promise<void>;
 }) {
+  const t = useTranslations("studio.publishPanel");
+  const tCommon = useTranslations("common");
   const { enabled: authAvailable, user } = useSession();
   const signedIn = Boolean(user);
 
@@ -297,7 +281,7 @@ export function PublishPanel({
       await onConnect(input);
       setConnectOpen(false);
     } catch (caught) {
-      setConnectError(describeError(caught, "Could not connect to the site."));
+      setConnectError(describeError(caught, t("couldNotConnect")));
     } finally {
       setConnecting(false);
     }
@@ -328,32 +312,31 @@ export function PublishPanel({
 
   return (
     <CollapsiblePanel
-      aria-label="Publish to CMS"
-      title="Connected sites"
+      aria-label={t("ariaLabel")}
+      title={t("title")}
       summary={
         !authAvailable
-          ? "unavailable here"
+          ? tCommon("unavailableHere")
           : !signedIn
-            ? "sign in to use"
+            ? tCommon("signInToUse")
             : targets.length > 0
-              ? `${targets.length} connected`
-              : "WordPress or Ghost"
+              ? t("connectedCount", { count: targets.length })
+              : t("summaryDefault")
       }
       action={
         !connectOpen && signedIn ? (
           <Button variant="secondary" size="sm" onClick={() => setConnectOpen(true)}>
-            + Connect
+            {t("connectButton")}
           </Button>
         ) : null
       }
     >
 
       {!authAvailable ? (
-        <p className="mt-2 text-sm text-ink-400">Not available on this deployment.</p>
+        <p className="mt-2 text-sm text-ink-400">{t("notAvailable")}</p>
       ) : !signedIn ? (
         <p className="mt-2 text-sm text-ink-400">
-          Sign in to connect a WordPress or Ghost site and publish drafts
-          straight to it.
+          {t("signInPrompt")}
         </p>
       ) : connectOpen ? (
         <div className="mt-3">
@@ -383,7 +366,7 @@ export function PublishPanel({
           </ul>
           {targets.length === 0 ? (
             <p className="text-sm text-ink-400">
-              No connected sites yet. &ldquo;+ Connect&rdquo; adds one.
+              {t("noConnectedSites")}
             </p>
           ) : null}
         </div>

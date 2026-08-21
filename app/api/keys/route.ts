@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { createApiKeyStore, requireApiKeyManagementUser } from "@/lib/api-keys";
 import { z } from "zod";
 
@@ -30,8 +31,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = CreateApiKeySchema.safeParse(body);
   if (!parsed.success) {
+    const t = await getTranslations({ locale: "en", namespace: "errors" });
     return Response.json(
-      { error: "Invalid request.", issues: parsed.error.issues },
+      { error: t("invalidRequest"), issues: parsed.error.issues },
       { status: 400 },
     );
   }

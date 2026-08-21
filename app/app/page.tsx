@@ -1,20 +1,33 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { AuthPanel } from "@/components/auth/AuthPanel";
 import { Studio } from "@/components/generator/Studio";
 import { Reveal } from "@/components/motion/Reveal";
 import { activeProvider } from "@/lib/ai/provider";
-import { STEPS } from "@/lib/landing/content";
+import { STEP_IDS } from "@/lib/landing/content";
 
-export const metadata: Metadata = {
-  title: "Write an article — Outline",
-  description:
-    "Describe a topic, approve the outline, and watch the article get written section by section.",
-  alternates: { canonical: "/app" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("app");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+    alternates: { canonical: "/app" },
+  };
+}
 
-export default function AppPage() {
+export default async function AppPage() {
   // Read on the server so the badge cannot leak a key and costs no client JS.
   const provider = activeProvider();
+  const t = await getTranslations("app");
+  // "How it works" and its three steps are the landing page's own copy,
+  // repeated here verbatim — one translation source for both, see
+  // lib/landing/content.ts.
+  const tLanding = await getTranslations("landing");
+  const steps = STEP_IDS.map((id) => ({
+    id,
+    title: tLanding(`steps.${id}.title`),
+    body: tLanding(`steps.${id}.body`),
+  }));
 
   return (
     <main
@@ -31,15 +44,14 @@ export default function AppPage() {
               aria-hidden="true"
               className="size-1.5 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_22%,transparent)]"
             />
-            Free to try · no signup · running on {provider}
+            {t("badge", { provider })}
           </p>
 
           <h1 className="text-balance text-3xl font-semibold leading-[1.1] tracking-tight text-ink-200 sm:text-4xl">
-            Plan it, then write it.
+            {t("heading")}
           </h1>
           <p className="mt-3 max-w-lg text-pretty text-sm leading-relaxed text-ink-400">
-            The outline comes first and it&rsquo;s yours to edit. Nothing gets
-            written until you approve the shape.
+            {t("subtitle")}
           </p>
         </div>
 
@@ -49,7 +61,7 @@ export default function AppPage() {
       </header>
 
       <section id="studio" className="scroll-mt-6">
-        <h2 className="sr-only">Article writer</h2>
+        <h2 className="sr-only">{t("articleWriter")}</h2>
         <Studio />
       </section>
 
@@ -62,11 +74,11 @@ export default function AppPage() {
             id="how"
             className="text-xs font-medium uppercase tracking-wider text-accent"
           >
-            How it works
+            {tLanding("how.heading")}
           </h2>
           <ol className="mt-6 grid gap-6 sm:grid-cols-3">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="min-w-0">
+            {steps.map((step, index) => (
+              <li key={step.id} className="min-w-0">
                 <span className="font-mono text-xs text-ink-600">
                   {String(index + 1).padStart(2, "0")}
                 </span>

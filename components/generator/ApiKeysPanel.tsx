@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
+import { useRelativeTime } from "@/lib/hooks/useRelativeTime";
 import type { ApiKey } from "@/lib/api-keys/store";
 import { cn } from "@/lib/cn";
 import { INPUT_CLASS, LABEL_CLASS } from "@/lib/ui";
@@ -10,16 +12,6 @@ import { CollapsiblePanel } from "@/components/ui/Panel";
 
 function describeError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
-}
-
-function timeAgo(ms: number): string {
-  const diff = Date.now() - ms;
-  const minutes = Math.round(diff / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }
 
 function CreateForm({
@@ -33,6 +25,8 @@ function CreateForm({
   creating: boolean;
   error: string | null;
 }) {
+  const t = useTranslations("studio.apiKeysPanel");
+  const tCommon = useTranslations("common");
   const ids = useId();
   const [name, setName] = useState("");
 
@@ -40,7 +34,7 @@ function CreateForm({
     <div className="flex flex-col gap-3">
       <div>
         <label htmlFor={`${ids}-name`} className={LABEL_CLASS}>
-          Label <span className="normal-case text-ink-600">— what will use this key</span>
+          {t("labelLabel")} <span className="normal-case text-ink-600">— {t("labelHint")}</span>
         </label>
         <input
           id={`${ids}-name`}
@@ -49,16 +43,16 @@ function CreateForm({
           className={INPUT_CLASS}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="n8n workflow, my script…"
+          placeholder={t("namePlaceholder")}
         />
       </div>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       <div className="flex gap-2">
         <Button size="sm" disabled={creating} onClick={() => onCreate(name.trim())}>
-          {creating ? "Creating…" : "Create key"}
+          {creating ? t("creating") : t("createKey")}
         </Button>
         <Button variant="secondary" size="sm" disabled={creating} onClick={onCancel}>
-          Cancel
+          {tCommon("cancel")}
         </Button>
       </div>
     </div>
@@ -66,6 +60,8 @@ function CreateForm({
 }
 
 function RevealSecret({ secret, onDone }: { secret: string; onDone: () => void }) {
+  const t = useTranslations("studio.apiKeysPanel");
+  const tCommon = useTranslations("common");
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -81,18 +77,17 @@ function RevealSecret({ secret, onDone }: { secret: string; onDone: () => void }
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-accent-dim bg-ink-850 p-3">
       <p className="text-sm text-ink-200">
-        Copy this now — it won&apos;t be shown again. Losing it means revoking
-        this key and creating a new one.
+        {t("copyNowWarning")}
       </p>
       <code className="break-all rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-xs text-accent-soft">
         {secret}
       </code>
       <div className="flex gap-2">
         <Button variant="secondary" size="sm" onClick={copy}>
-          {copied ? "Copied" : "Copy"}
+          {copied ? tCommon("copied") : tCommon("copy")}
         </Button>
         <Button size="sm" onClick={onDone}>
-          Done
+          {t("done")}
         </Button>
       </div>
     </div>
@@ -108,6 +103,8 @@ function KeyRow({
   onRevoke: (id: string) => void;
   revoking: boolean;
 }) {
+  const t = useTranslations("studio.apiKeysPanel");
+  const relativeTime = useRelativeTime();
   const revoked = apiKey.revokedAt !== null;
   return (
     <li className="group rounded-lg border border-transparent px-2.5 py-2 transition-colors hover:border-ink-700 hover:bg-ink-850">
@@ -126,16 +123,16 @@ function KeyRow({
             className="shrink-0 opacity-0 transition-opacity hover:not-disabled:text-danger focus-visible:opacity-100 group-hover:opacity-100"
             onClick={() => onRevoke(apiKey.id)}
           >
-            {revoking ? "Revoking…" : "Revoke"}
+            {revoking ? t("revoking") : t("revoke")}
           </Button>
         ) : null}
       </div>
       <p className="mt-1 text-xs text-ink-600">
         {revoked
-          ? `Revoked ${timeAgo(apiKey.revokedAt!)}`
+          ? t("revoked", { time: relativeTime(apiKey.revokedAt!) })
           : apiKey.lastUsedAt
-            ? `Last used ${timeAgo(apiKey.lastUsedAt)}`
-            : "Never used"}
+            ? t("lastUsed", { time: relativeTime(apiKey.lastUsedAt) })
+            : t("neverUsed")}
       </p>
     </li>
   );
@@ -150,6 +147,8 @@ export function ApiKeysPanel({
   onCreate: (name: string) => Promise<{ secret: string }>;
   onRevoke: (id: string) => Promise<void>;
 }) {
+  const t = useTranslations("studio.apiKeysPanel");
+  const tCommon = useTranslations("common");
   const { enabled: authAvailable, user } = useSession();
   const signedIn = Boolean(user);
 
@@ -167,7 +166,7 @@ export function ApiKeysPanel({
       setCreateOpen(false);
       setRevealedSecret(secret);
     } catch (caught) {
-      setCreateError(describeError(caught, "Could not create the key."));
+      setCreateError(describeError(caught, t("couldNotCreate")));
     } finally {
       setCreating(false);
     }
@@ -186,31 +185,31 @@ export function ApiKeysPanel({
 
   return (
     <CollapsiblePanel
-      aria-label="API keys"
-      title="API keys"
+      aria-label={t("ariaLabel")}
+      title={t("title")}
       summary={
         !authAvailable
-          ? "unavailable here"
+          ? tCommon("unavailableHere")
           : !signedIn
-            ? "sign in to use"
+            ? tCommon("signInToUse")
             : keys.length > 0
-              ? `${keys.length} active`
-              : "for scripts and integrations"
+              ? t("activeCount", { count: keys.length })
+              : t("summaryDefault")
       }
       action={
         !createOpen && !revealedSecret && signedIn ? (
           <Button variant="secondary" size="sm" onClick={() => setCreateOpen(true)}>
-            + New
+            {t("newButton")}
           </Button>
         ) : null
       }
     >
 
       {!authAvailable ? (
-        <p className="mt-2 text-sm text-ink-400">Not available on this deployment.</p>
+        <p className="mt-2 text-sm text-ink-400">{t("notAvailable")}</p>
       ) : !signedIn ? (
         <p className="mt-2 text-sm text-ink-400">
-          Sign in to create an API key for scripts and integrations.
+          {t("signInPrompt")}
         </p>
       ) : revealedSecret ? (
         <div className="mt-3">
@@ -242,7 +241,7 @@ export function ApiKeysPanel({
           </ul>
           {keys.length === 0 ? (
             <p className="text-sm text-ink-400">
-              No API keys yet. &ldquo;+ New&rdquo; creates one.
+              {t("noKeysYet")}
             </p>
           ) : null}
         </div>

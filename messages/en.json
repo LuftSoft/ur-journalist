@@ -1,0 +1,503 @@
+{
+  "common": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "cancel": "Cancel",
+    "working": "Working…",
+    "signInToUse": "sign in to use",
+    "unavailableHere": "unavailable here"
+  },
+  "nav": {
+    "logo": "Outline",
+    "home": "Home",
+    "write": "Write",
+    "tryItFree": "Try it free",
+    "primary": "Primary",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "meta": {
+    "titleDefault": "Outline — the AI blog writer that plans first",
+    "description": "Describe a topic, approve the outline, then watch the article get written section by section. Free to try, no signup.",
+    "ogDescription": "Approve the outline before a single sentence is written. Vietnamese and English. Free to try, no signup.",
+    "twitterDescription": "Approve the outline before a single sentence is written. Free to try, no signup.",
+    "skipToContent": "Skip to content"
+  },
+  "studio": {
+    "seoPanel": {
+      "ariaLabel": "SEO metadata",
+      "title": "SEO",
+      "working": "Working…",
+      "regenerate": "Regenerate",
+      "generate": "Generate",
+      "metaTitle": "Meta title",
+      "metaDescription": "Meta description",
+      "slug": "Slug",
+      "keywords": "Keywords",
+      "socialCaption": "Social caption",
+      "readyDescription": "Meta title, description, slug and keywords for the finished article.",
+      "availableOnceWritten": "Available once the article is written."
+    },
+    "draftList": {
+      "ariaLabel": "Saved drafts",
+      "title": "Drafts",
+      "new": "New",
+      "untitled": "Untitled",
+      "savedToAccount": "Saved to your account.",
+      "savedLocallySignIn": "Saved in this browser only. Sign in to keep them.",
+      "savedLocally": "Saved in this browser only.",
+      "nothingSavedYet": "Nothing saved yet. Drafts appear here as you write.",
+      "deleteDraft": "Delete draft: {name}"
+    },
+    "exportBar": {
+      "copied": "Copied",
+      "copy": "Copy"
+    },
+    "stepRail": {
+      "progress": "Progress",
+      "brief": { "label": "Brief", "hint": "topic and constraints" },
+      "outline": { "label": "Outline", "hint": "yours to edit" },
+      "article": { "label": "Article", "hint": "written to the plan" }
+    },
+    "articleView": {
+      "writing": "Writing…",
+      "wordsAndMinutes": "{words} words · {minutes} min read",
+      "incompleteDraft": "Incomplete draft.",
+      "stoppedAfter": "The model stopped after writing {written} of {total} sections.",
+      "writeItAgain": "Write it again",
+      "rewritePrompt": "Not happy with a section? Rewrite just that one.",
+      "rewriting": "Rewriting… "
+    },
+    "shell": {
+      "articleBrief": "Article brief",
+      "step1": "Step 1 — the brief",
+      "workspace": "Workspace",
+      "nothingWrittenYet": "Nothing written yet",
+      "emptyPaperBody": "Describe a topic, approve the outline, and it gets written section by section — so you keep control of the shape before a single sentence is generated.",
+      "couldNotLoadDrafts": "Could not load drafts.",
+      "couldNotSaveDraft": "Could not save the draft.",
+      "couldNotOpenDraft": "Could not open the draft.",
+      "couldNotDeleteDraft": "Could not delete the draft.",
+      "couldNotDisconnectSite": "Could not disconnect the site.",
+      "couldNotRevokeKey": "Could not revoke the key.",
+      "requestFailed": "Request failed.",
+      "somethingWentWrong": "Something went wrong.",
+      "signInToSaveBrandVoice": "Sign in to save a brand voice."
+    },
+    "apiKeysPanel": {
+      "ariaLabel": "API keys",
+      "title": "API keys",
+      "activeCount": "{count} active",
+      "summaryDefault": "for scripts and integrations",
+      "newButton": "+ New",
+      "notAvailable": "Not available on this deployment.",
+      "signInPrompt": "Sign in to create an API key for scripts and integrations.",
+      "noKeysYet": "No API keys yet. “+ New” creates one.",
+      "labelLabel": "Label",
+      "labelHint": "what will use this key",
+      "namePlaceholder": "n8n workflow, my script…",
+      "creating": "Creating…",
+      "createKey": "Create key",
+      "couldNotCreate": "Could not create the key.",
+      "copyNowWarning": "Copy this now — it won't be shown again. Losing it means revoking this key and creating a new one.",
+      "done": "Done",
+      "revoking": "Revoking…",
+      "revoke": "Revoke",
+      "revoked": "Revoked {time}",
+      "lastUsed": "Last used {time}",
+      "neverUsed": "Never used"
+    },
+    "repurposePanel": {
+      "ariaLabel": "Repurpose",
+      "title": "Repurpose",
+      "working": "Working…",
+      "regenerate": "Regenerate",
+      "generate": "Generate",
+      "channelsToGenerate": "Channels to generate",
+      "xThreadCount": "X thread ({count})",
+      "linkedin": "LinkedIn",
+      "facebook": "Facebook",
+      "emailTeaser": "Email teaser",
+      "subject": "Subject",
+      "preheader": "Preheader",
+      "body": "Body",
+      "pickChannels": "Pick channels and turn this article into social posts and an email teaser.",
+      "availableOnceWritten": "Available once the article is written.",
+      "channel": {
+        "xThread": { "label": "X thread", "hint": "short, standalone posts" },
+        "linkedin": { "label": "LinkedIn", "hint": "longer, reflective" },
+        "facebook": { "label": "Facebook", "hint": "conversational" },
+        "emailTeaser": { "label": "Email teaser", "hint": "subject + preview + body" }
+      }
+    },
+    "outlineEditor": {
+      "sectionHeading": "Section {n} heading",
+      "sectionKeyPoints": "Section {n} key points, one per line",
+      "moveUp": "Move section {n} up",
+      "moveDown": "Move section {n} down",
+      "removeSection": "Remove section {n}",
+      "remove": "Remove",
+      "planning": "Planning…",
+      "step2": "Step 2 — your outline",
+      "articleTitle": "Article title",
+      "articleAngle": "Article angle",
+      "addSection": "+ Add section",
+      "startOver": "Start over",
+      "writing": "Writing…",
+      "writeTheArticle": "Write the article →",
+      "newSectionDefault": "New section"
+    },
+    "topicForm": {
+      "topicLabel": "What should the article be about?",
+      "topicPlaceholder": "Why most engineering teams pick the wrong database…",
+      "topicTooShort": "Give the topic at least a few words.",
+      "language": "Language",
+      "tone": "Tone",
+      "length": "Length",
+      "wordsSuffix": "words",
+      "readerLabel": "Reader",
+      "optional": "optional",
+      "readerPlaceholder": "Backend engineers at early-stage startups…",
+      "keywordsLabel": "Keywords",
+      "keywordsHint": "optional, comma separated",
+      "keywordsPlaceholder": "postgres, sharding, read replicas…",
+      "planning": "Planning the article…",
+      "planTheArticle": "Plan the article",
+      "toneLabel": {
+        "professional": "Professional",
+        "conversational": "Conversational",
+        "technical": "Technical",
+        "persuasive": "Persuasive",
+        "storytelling": "Storytelling"
+      },
+      "lengthLabel": {
+        "short": "Short",
+        "medium": "Medium",
+        "long": "Long"
+      },
+      "languageLabel": {
+        "en": "English",
+        "vi": "Tiếng Việt"
+      }
+    },
+    "publishButton": {
+      "publishTo": "Publish to",
+      "publishAs": "Publish as",
+      "asDraft": "As draft",
+      "publishLive": "Publish live",
+      "publishing": "Publishing…",
+      "republish": "Republish",
+      "publish": "Publish",
+      "lastPublished": "last published {time}",
+      "viewPost": "View post",
+      "publishFailed": "Publish failed."
+    },
+    "publishPanel": {
+      "ariaLabel": "Publish to CMS",
+      "title": "Connected sites",
+      "connectedCount": "{count} connected",
+      "summaryDefault": "WordPress or Ghost",
+      "connectButton": "+ Connect",
+      "notAvailable": "Not available on this deployment.",
+      "signInPrompt": "Sign in to connect a WordPress or Ghost site and publish drafts straight to it.",
+      "cms": "CMS",
+      "comingSoon": " — coming soon",
+      "label": "Label",
+      "optional": "optional",
+      "labelPlaceholder": "Client's blog",
+      "siteUrl": "Site URL",
+      "username": "Username",
+      "testAndConnect": "Test & connect",
+      "testingConnection": "Testing connection…",
+      "connectionFailed": "Connection failed",
+      "verified": "Verified {time}",
+      "notVerifiedYet": "Not verified yet",
+      "reverify": "Re-verify",
+      "checking": "Checking…",
+      "noConnectedSites": "No connected sites yet. “+ Connect” adds one.",
+      "couldNotConnect": "Could not connect to the site.",
+      "providerLabel": {
+        "wordpress": "WordPress",
+        "ghost": "Ghost"
+      },
+      "secretField": {
+        "wordpress": {
+          "label": "Application password",
+          "placeholder": "xxxx xxxx xxxx xxxx xxxx xxxx",
+          "hint": "WordPress → Users → Profile → Application Passwords. Not your account password."
+        },
+        "ghost": {
+          "label": "Admin API Key",
+          "placeholder": "64-char-id:64-char-secret",
+          "hint": "Ghost Admin → Settings → Integrations → Add custom integration → Admin API Key."
+        }
+      }
+    },
+    "brandVoicePanel": {
+      "title": "Brand voice",
+      "savedCount": "{count} saved",
+      "summaryDefault": "make it sound like you",
+      "newButton": "+ New",
+      "notAvailable": "Not available on this deployment.",
+      "signInPrompt": "Sign in to extract a style profile from your own writing and reuse it across articles.",
+      "appliesTo": "Applies to the outline, article, section rewrites and SEO copy.",
+      "noneDefault": "None — default house style",
+      "edit": "Edit",
+      "noSavedVoices": "No saved voices yet. “+ New” extracts one from your writing.",
+      "nameThisVoice": "Name this voice",
+      "namePlaceholder": "Company blog, personal newsletter…",
+      "sentenceLength": "Sentence length",
+      "pointOfView": "Point of view",
+      "formality": "Formality",
+      "vocabularyLabel": "Vocabulary",
+      "vocabularyHint": "words they actually use, comma separated",
+      "bannedWordsLabel": "Banned words",
+      "bannedWordsHint": "terms they never use, comma separated",
+      "structuralHabitsLabel": "Structural habits",
+      "structuralHabitsHint": "one per line, up to 8",
+      "exampleOpeningsLabel": "Example openings",
+      "exampleOpeningsHint": "one per line, up to 3",
+      "saveVoice": "Save voice",
+      "saving": "Saving…",
+      "pasteSamples": "Paste {min}–{max} pieces of existing writing — from a blog, a newsletter, anywhere — and the model extracts a style profile from them. Each sample needs at least {minChars} characters.",
+      "sampleLabel": "Sample {n}",
+      "remove": "Remove",
+      "samplePlaceholder": "Paste a full post or a long excerpt…",
+      "addAnotherSample": "+ Add another sample ({count}/{max})",
+      "extractStyle": "Extract style",
+      "readingSamples": "Reading the samples…",
+      "couldNotExtract": "Could not extract a style profile.",
+      "couldNotSave": "Could not save the voice.",
+      "sentenceLabel": {
+        "short": "Mostly short",
+        "medium": "Medium",
+        "long": "Mostly long"
+      },
+      "personLabel": {
+        "firstSingular": "I / me",
+        "firstPlural": "We / us",
+        "second": "You",
+        "third": "They / it"
+      },
+      "formalityLabel": {
+        "1": "1 — very casual",
+        "2": "2 — casual",
+        "3": "3 — neutral",
+        "4": "4 — formal",
+        "5": "5 — very formal"
+      }
+    }
+  },
+  "auth": {
+    "usage": "Usage",
+    "signOut": "Sign out",
+    "signInToSaveDrafts": "Sign in to save drafts",
+    "emailAddress": "Email address",
+    "emailPlaceholder": "you@company.com…",
+    "sendLink": "Send link",
+    "sending": "Sending…",
+    "checkEmailForLink": "Check <em>{value}</em> for a sign-in link.",
+    "continueWithGoogle": "Continue with Google",
+    "cancel": "Cancel",
+    "enterEmail": "Enter your email address."
+  },
+  "errors": {
+    "invalidRequest": "Invalid request.",
+    "quotaExceededUser": "You've used all {limit} generations for today. Resets in about {hours}h.",
+    "quotaExceededAnon": "You've used all {limit} free generations for today. Sign in for a higher limit, or come back in about {hours}h.",
+    "chatLimitReached": "That's the message limit for today. Email tanngoc.dev@gmail.com and you'll get a real answer.",
+    "generationDisabled": "Generation is temporarily disabled. Please try again later.",
+    "chatDisabled": "Chat is temporarily unavailable. Email tanngoc.dev@gmail.com and you'll get a real answer.",
+    "missingApiKey": "Server is missing the API key for the \"{provider}\" provider.",
+    "unknownSection": "Unknown section.",
+    "tooManyAttempts": "Too many attempts. Email {contact} directly.",
+    "invalidEmail": "That doesn't look like a valid email address.",
+    "couldNotSaveHere": "Couldn't save that here — please email {contact} directly.",
+    "couldNotSave": "Couldn't save that — please email {contact} directly.",
+    "signInToManageKeys": "Sign in to manage API keys.",
+    "signInToManageSites": "Sign in to manage connected sites.",
+    "providerNotSupported": "\"{provider}\" is not supported yet.",
+    "publishTargetNotFound": "Publish target not found.",
+    "publishFailed": "Publish failed."
+  },
+  "chat": {
+    "widget": {
+      "opening": "Ask me anything about this tool — what it can do, what it can't, or whether it fits what you're working on.",
+      "suggestion1": "Can it write in Vietnamese?",
+      "suggestion2": "What does it cost?",
+      "suggestion3": "Can you build something like this for us?",
+      "closeChat": "Close chat",
+      "askAQuestion": "Ask a question about this tool",
+      "close": "Close",
+      "ask": "Ask",
+      "dialogLabel": "Chat about this tool",
+      "heading": "Questions about Outline",
+      "subheading": "An assistant, not a human. It only knows about this tool.",
+      "yourQuestion": "Your question",
+      "inputPlaceholder": "Ask something…",
+      "send": "Send"
+    },
+    "leadForm": {
+      "invalidEmail": "That doesn't look like an email address.",
+      "couldNotSend": "Could not send that.",
+      "thanks": "Thanks — you'll get a reply from a human, not from me.",
+      "prompt": "Want a real answer on this? Leave an email.",
+      "emailPlaceholder": "you@company.com…",
+      "sending": "…",
+      "send": "Send"
+    }
+  },
+  "usage": {
+    "metaTitle": "Usage — Outline",
+    "metaDescription": "Generations over the last 30 days, by day and by kind.",
+    "heading": "Usage",
+    "signInPrefix": "Sign in on",
+    "theWriter": "the writer",
+    "signInSuffix": "to see your generation history.",
+    "notAvailable": "Not available on this deployment.",
+    "generationsSummary": "{count, plural, one {# generation} other {# generations}} in the last {days} days.",
+    "perDay": "Per day",
+    "byKind": "By kind",
+    "chartAriaLabel": "Generations per day for the last {days} days",
+    "dayTooltip": "{date}: {count, plural, one {# generation} other {# generations}}",
+    "noGenerationsYetPrefix": "No generations yet — write something on",
+    "kindLabel": {
+      "outline": "Outlines",
+      "article": "Articles",
+      "section": "Section rewrites",
+      "seo": "SEO metadata",
+      "repurpose": "Repurposed copy"
+    }
+  },
+  "app": {
+    "metaTitle": "Write an article — Outline",
+    "metaDescription": "Describe a topic, approve the outline, and watch the article get written section by section.",
+    "badge": "Free to try · no signup · running on {provider}",
+    "heading": "Plan it, then write it.",
+    "subtitle": "The outline comes first and it's yours to edit. Nothing gets written until you approve the shape.",
+    "articleWriter": "Article writer"
+  },
+  "landing": {
+    "metaTitle": "Outline — the AI blog writer that plans first",
+    "metaDescription": "Describe a topic, approve the outline, then watch the article get written section by section. Vietnamese and English. Free to try, no signup.",
+    "badge": "Free while in beta · no signup to try",
+    "hero": {
+      "titleLine1": "Most AI writers hand you a wall of text.",
+      "titleLine2": "This one plans first.",
+      "subtitle": "You approve the outline before a single sentence gets written. That one step is the difference between a draft you throw away and a draft you publish.",
+      "ctaPrimary": "Try it free →",
+      "ctaSecondary": "See how it works",
+      "proofLanguages": "output languages",
+      "proofSpeed": "topic to draft",
+      "proofSections": "section at a time",
+      "proofSignup": "signup required"
+    },
+    "difference": {
+      "heading": "One prompt in, one wall of text out. That's a toy, and your reader can tell.",
+      "everyoneElse": "Everyone else",
+      "everyoneElseBody": "Undifferentiated prose you have to restructure by hand before it can go anywhere.",
+      "here": "Here",
+      "hereBody": "A structure you approved, then prose written against it. Rewrite any one section without disturbing the rest."
+    },
+    "how": { "heading": "How it works" },
+    "featuresHeading": "What you get",
+    "personasHeading": "Who it's for",
+    "pricing": {
+      "heading": "Pricing",
+      "title": "Free while in beta",
+      "body": "Anonymous visitors get a few articles a day. Sign in and the limit goes up and your drafts follow you across devices. No card, no trial countdown.",
+      "cta": "Start writing"
+    },
+    "faqHeading": "Questions",
+    "close": {
+      "heading": "Write the next one in about a minute.",
+      "body": "No signup to try it. If it isn't better than what you'd have written, you've lost a minute.",
+      "cta": "Try it free →"
+    },
+    "heroDemo": {
+      "outlineLabel": "Outline"
+    },
+    "footer": {
+      "builtByPrefix": "Built by",
+      "builtBySuffix": ". Need something like this for your product?",
+      "getInTouch": "Get in touch"
+    },
+    "steps": {
+      "describeItOnce": {
+        "title": "Describe it once",
+        "body": "Topic, language, tone, who it's for. Two sentences is enough."
+      },
+      "approveTheOutline": {
+        "title": "Approve the outline",
+        "body": "Rewrite headings, reorder sections, cut what you don't want. The article is written against this, not around it."
+      },
+      "watchItGetWritten": {
+        "title": "Watch it get written",
+        "body": "Streamed section by section. Rewrite any single section without touching the rest."
+      }
+    },
+    "features": {
+      "languages": {
+        "title": "Vietnamese and English",
+        "body": "Full articles in either, not a translation layer bolted on afterwards."
+      },
+      "outlineControl": {
+        "title": "Outline you control",
+        "body": "Edit headings, reorder sections, delete what you don't want — before anything is written."
+      },
+      "rewriteSection": {
+        "title": "Rewrite one section",
+        "body": "Unhappy with part three? Regenerate part three. The rest stays exactly as it was."
+      },
+      "seoMetadata": {
+        "title": "SEO metadata",
+        "body": "Meta title, description, slug and keywords generated from the finished article."
+      },
+      "exportFormats": {
+        "title": "Markdown or HTML",
+        "body": "Copy it, download it as .md, or export a styled .html file. No lock-in."
+      },
+      "savedDrafts": {
+        "title": "Saved drafts",
+        "body": "Come back to anything you've written. Sign in and they follow you across devices."
+      }
+    },
+    "personas": {
+      "soloFounders": {
+        "title": "Solo founders",
+        "body": "You know your product better than any writer would. You just don't have three hours for a blog post."
+      },
+      "agencies": {
+        "title": "Agencies",
+        "body": "First drafts for ten clients in the time one used to take, each in the client's own structure."
+      },
+      "inHouseMarketers": {
+        "title": "In-house marketers",
+        "body": "A content calendar you can actually keep up with, and outlines your editor can approve before work starts."
+      }
+    },
+    "faq": {
+      "whichModel": {
+        "question": "Which model writes the article?",
+        "answer": "Whichever the deployment is configured for — OpenAI or Anthropic. Outlines and metadata run on a smaller, faster model; the prose runs on the better one. That split is why it's free to try."
+      },
+      "trainingData": {
+        "question": "Is my content used for training?",
+        "answer": "No. Your topic and article are sent to the model provider to generate the response and nothing else. Nothing is used to train anything here."
+      },
+      "canPublish": {
+        "question": "Can I publish what it writes?",
+        "answer": "Yes, it's yours. Read it first — it's a strong first draft, not a finished piece, and anything factual needs checking."
+      },
+      "cost": {
+        "question": "What does it cost?",
+        "answer": "Free while in beta. Anonymous visitors get a few articles a day; signing in raises the limit and saves your drafts."
+      },
+      "drafts": {
+        "question": "What happens to my drafts?",
+        "answer": "Anonymous drafts stay in your own browser. If you sign in, they move to your account and only you can read them."
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 import type { SeoMeta } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
@@ -50,10 +51,11 @@ export function SeoPanel({
   canGenerate: boolean;
   onGenerate: () => void;
 }) {
+  const t = useTranslations("studio.seoPanel");
   return (
     <Panel
-      aria-label="SEO metadata"
-      title="SEO"
+      aria-label={t("ariaLabel")}
+      title={t("title")}
       action={
         <Button
           variant="secondary"
@@ -61,7 +63,7 @@ export function SeoPanel({
           disabled={!canGenerate || isLoading}
           onClick={onGenerate}
         >
-          {isLoading ? "Working…" : seo ? "Regenerate" : "Generate"}
+          {isLoading ? t("working") : seo ? t("regenerate") : t("generate")}
         </Button>
       }
     >
@@ -70,16 +72,16 @@ export function SeoPanel({
 
         {seo ? (
           <div className="flex flex-col gap-3">
-            <Row label="Meta title" value={seo.metaTitle} limit={60} />
+            <Row label={t("metaTitle")} value={seo.metaTitle} limit={60} />
             <Row
-              label="Meta description"
+              label={t("metaDescription")}
               value={seo.metaDescription}
               limit={155}
             />
-            <Row label="Slug" value={`/${seo.slug}`} />
+            <Row label={t("slug")} value={`/${seo.slug}`} />
             <div className="min-w-0">
               <span className="text-[0.7rem] font-medium uppercase tracking-wider text-ink-400">
-                Keywords
+                {t("keywords")}
               </span>
               <ul className="mt-1 flex flex-wrap gap-1.5">
                 {seo.keywords.map((keyword) => (
@@ -92,15 +94,13 @@ export function SeoPanel({
                 ))}
               </ul>
             </div>
-            <Row label="Social caption" value={seo.socialCaption} />
+            <Row label={t("socialCaption")} value={seo.socialCaption} />
           </div>
         ) : null}
 
         {!seo && !error ? (
           <p className="text-sm text-ink-400">
-            {canGenerate
-              ? "Meta title, description, slug and keywords for the finished article."
-              : "Available once the article is written."}
+            {canGenerate ? t("readyDescription") : t("availableOnceWritten")}
           </p>
         ) : null}
       </div>

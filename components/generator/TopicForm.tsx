@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import {
@@ -11,25 +12,6 @@ import {
 } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
 import { INPUT_CLASS, LABEL_CLASS, SELECT_CLASS } from "@/lib/ui";
-
-const TONE_LABEL: Record<(typeof TONES)[number], string> = {
-  professional: "Professional",
-  conversational: "Conversational",
-  technical: "Technical",
-  persuasive: "Persuasive",
-  storytelling: "Storytelling",
-};
-
-const LENGTH_LABEL: Record<(typeof LENGTHS)[number], string> = {
-  short: "Short",
-  medium: "Medium",
-  long: "Long",
-};
-
-const LANGUAGE_LABEL: Record<(typeof LANGUAGES)[number], string> = {
-  en: "English",
-  vi: "Tiếng Việt",
-};
 
 function parseKeywords(raw: string): string[] {
   const seen = new Set<string>();
@@ -54,6 +36,7 @@ export function TopicForm({
   isLoading: boolean;
   disabled: boolean;
 }) {
+  const t = useTranslations("studio.topicForm");
   const ids = useId();
   const topicRef = useRef<HTMLTextAreaElement>(null);
   const [topicError, setTopicError] = useState<string | null>(null);
@@ -65,7 +48,7 @@ export function TopicForm({
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (brief.topic.trim().length < 3) {
-      setTopicError("Give the topic at least a few words.");
+      setTopicError(t("topicTooShort"));
       topicRef.current?.focus();
       return;
     }
@@ -77,7 +60,7 @@ export function TopicForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div>
         <label htmlFor={topicId} className={LABEL_CLASS}>
-          What should the article be about?
+          {t("topicLabel")}
         </label>
         <textarea
           id={topicId}
@@ -93,7 +76,7 @@ export function TopicForm({
             if (topicError) setTopicError(null);
             onChange({ ...brief, topic: event.target.value });
           }}
-          placeholder="Why most engineering teams pick the wrong database…"
+          placeholder={t("topicPlaceholder")}
           className={cn(
             INPUT_CLASS,
             "resize-none leading-relaxed",
@@ -121,7 +104,7 @@ export function TopicForm({
       <div className="grid grid-cols-2 gap-3">
         <div className="min-w-0">
           <label htmlFor={`${ids}-lang`} className={LABEL_CLASS}>
-            Language
+            {t("language")}
           </label>
           <select
             id={`${ids}-lang`}
@@ -137,7 +120,7 @@ export function TopicForm({
           >
             {LANGUAGES.map((value) => (
               <option key={value} value={value}>
-                {LANGUAGE_LABEL[value]}
+                {t(`languageLabel.${value}`)}
               </option>
             ))}
           </select>
@@ -145,7 +128,7 @@ export function TopicForm({
 
         <div className="min-w-0">
           <label htmlFor={`${ids}-tone`} className={LABEL_CLASS}>
-            Tone
+            {t("tone")}
           </label>
           <select
             id={`${ids}-tone`}
@@ -158,7 +141,7 @@ export function TopicForm({
           >
             {TONES.map((value) => (
               <option key={value} value={value}>
-                {TONE_LABEL[value]}
+                {t(`toneLabel.${value}`)}
               </option>
             ))}
           </select>
@@ -166,7 +149,7 @@ export function TopicForm({
 
         <div className="min-w-0">
           <label htmlFor={`${ids}-length`} className={LABEL_CLASS}>
-            Length
+            {t("length")}
           </label>
           <select
             id={`${ids}-length`}
@@ -182,21 +165,21 @@ export function TopicForm({
           >
             {LENGTHS.map((value) => (
               <option key={value} value={value}>
-                {LENGTH_LABEL[value]}
+                {t(`lengthLabel.${value}`)}
               </option>
             ))}
           </select>
           {/* Word target lives outside the option text: at this column width the
               select truncates it to something meaningless like "Medium · 9". */}
           <p className="mt-1 font-mono text-[0.7rem] text-ink-600">
-            {WORD_TARGETS[brief.length]} words
+            {WORD_TARGETS[brief.length]} {t("wordsSuffix")}
           </p>
         </div>
       </div>
 
       <div>
         <label htmlFor={`${ids}-audience`} className={LABEL_CLASS}>
-          Reader <span className="normal-case text-ink-600">— optional</span>
+          {t("readerLabel")} <span className="normal-case text-ink-600">— {t("optional")}</span>
         </label>
         <input
           id={`${ids}-audience`}
@@ -209,15 +192,15 @@ export function TopicForm({
           onChange={(event) =>
             onChange({ ...brief, audience: event.target.value })
           }
-          placeholder="Backend engineers at early-stage startups…"
+          placeholder={t("readerPlaceholder")}
         />
       </div>
 
       <div>
         <label htmlFor={`${ids}-keywords`} className={LABEL_CLASS}>
-          Keywords{" "}
+          {t("keywordsLabel")}{" "}
           <span className="normal-case text-ink-600">
-            — optional, comma separated
+            — {t("keywordsHint")}
           </span>
         </label>
         <input
@@ -232,7 +215,7 @@ export function TopicForm({
             setKeywordText(event.target.value);
             onChange({ ...brief, keywords: parseKeywords(event.target.value) });
           }}
-          placeholder="postgres, sharding, read replicas…"
+          placeholder={t("keywordsPlaceholder")}
         />
         {brief.keywords.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -254,7 +237,7 @@ export function TopicForm({
         disabled={isLoading || disabled}
         className="w-full"
       >
-        {isLoading ? "Planning the article…" : "Plan the article"}
+        {isLoading ? t("planning") : t("planTheArticle")}
       </Button>
     </form>
   );

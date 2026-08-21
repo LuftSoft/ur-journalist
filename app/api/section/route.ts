@@ -1,4 +1,5 @@
 import { streamText } from "ai";
+import { getTranslations } from "next-intl/server";
 import { sectionSystemPrompt, sectionUserPrompt } from "@/lib/ai/prompts";
 import { model, providerCallOptions, TOKEN_CAPS } from "@/lib/ai/provider";
 import { SectionRequestSchema } from "@/lib/ai/schemas";
@@ -14,7 +15,8 @@ export async function POST(req: Request) {
   const { brief, outline, sectionIndex } = checked.data;
 
   if (sectionIndex >= outline.sections.length) {
-    return Response.json({ error: "Unknown section." }, { status: 400 });
+    const t = await getTranslations({ locale: "en", namespace: "errors" });
+    return Response.json({ error: t("unknownSection") }, { status: 400 });
   }
 
   const result = streamText({

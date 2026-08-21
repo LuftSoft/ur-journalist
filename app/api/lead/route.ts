@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { adminSupabase } from "@/lib/supabase/admin";
@@ -12,12 +13,14 @@ const LeadSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const t = await getTranslations({ locale: "en", namespace: "errors" });
+
   // An unauthenticated write endpoint is a spam target. Its own namespace, so
   // filling in a form can never eat someone's article budget.
   const limit = await checkRateLimit(req, { namespace: "lead", limit: 5 });
   if (!limit.success) {
     return Response.json(
-      { error: `Too many attempts. Email ${CONTACT} directly.` },
+      { error: t("tooManyAttempts", { contact: CONTACT }) },
       { status: 429 },
     );
   }
@@ -25,7 +28,7 @@ export async function POST(req: Request) {
   const parsed = LeadSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
-      { error: "That doesn't look like a valid email address." },
+      { error: t("invalidEmail") },
       { status: 400 },
     );
   }
@@ -35,7 +38,7 @@ export async function POST(req: Request) {
     // No database configured. Say so plainly rather than showing a success
     // state for a lead that went nowhere.
     return Response.json(
-      { error: `Couldn't save that here — please email ${CONTACT} directly.` },
+      { error: t("couldNotSaveHere", { contact: CONTACT }) },
       { status: 503 },
     );
   }
@@ -49,7 +52,7 @@ export async function POST(req: Request) {
   if (error) {
     console.error("[lead] insert failed:", error.message);
     return Response.json(
-      { error: `Couldn't save that — please email ${CONTACT} directly.` },
+      { error: t("couldNotSave", { contact: CONTACT }) },
       { status: 500 },
     );
   }

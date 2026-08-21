@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { currentUserId } from "@/lib/supabase/server";
 
 type AuthOk = { ok: true; userId: string };
@@ -13,9 +14,10 @@ type AuthFail = { ok: false; response: Response };
 export async function requireApiKeyManagementUser(): Promise<AuthOk | AuthFail> {
   const userId = await currentUserId();
   if (!userId) {
+    const t = await getTranslations({ locale: "en", namespace: "errors" });
     return {
       ok: false,
-      response: Response.json({ error: "Sign in to manage API keys." }, { status: 401 }),
+      response: Response.json({ error: t("signInToManageKeys") }, { status: 401 }),
     };
   }
   return { ok: true, userId };

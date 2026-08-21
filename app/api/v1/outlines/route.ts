@@ -31,7 +31,7 @@ function json(body: unknown, status: number, headers?: HeadersInit): Response {
  * layer to drift out of sync.
  */
 export async function POST(req: Request) {
-  const disabled = generationDisabledReason();
+  const disabled = await generationDisabledReason();
   if (disabled) {
     return json({ error: { code: "generation_disabled", message: disabled } }, 503);
   }

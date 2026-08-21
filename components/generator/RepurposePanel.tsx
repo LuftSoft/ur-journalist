@@ -1,20 +1,24 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { REPURPOSE_CHANNELS, type RepurposeChannel, type RepurposeResult } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
 
-const CHANNEL_META: Record<RepurposeChannel, { label: string; hint: string }> = {
-  "x-thread": { label: "X thread", hint: "short, standalone posts" },
-  linkedin: { label: "LinkedIn", hint: "longer, reflective" },
-  facebook: { label: "Facebook", hint: "conversational" },
-  "email-teaser": { label: "Email teaser", hint: "subject + preview + body" },
+// Message-key suffixes for "studio.repurposePanel.channel" — the schema's own
+// union values ("x-thread", "email-teaser") aren't valid dotted key segments.
+const CHANNEL_KEY: Record<RepurposeChannel, string> = {
+  "x-thread": "xThread",
+  linkedin: "linkedin",
+  facebook: "facebook",
+  "email-teaser": "emailTeaser",
 };
 
 /** One-shot "Copied" flash, same shape ExportBar's copy button already uses. */
 function CopyButton({ text }: { text: string }) {
+  const tCommon = useTranslations("common");
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -30,7 +34,7 @@ function CopyButton({ text }: { text: string }) {
 
   return (
     <Button variant="secondary" size="sm" onClick={copy} className="shrink-0">
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      <span aria-live="polite">{copied ? tCommon("copied") : tCommon("copy")}</span>
     </Button>
   );
 }
@@ -68,6 +72,7 @@ export function RepurposePanel({
   canGenerate: boolean;
   onGenerate: (channels: RepurposeChannel[]) => void;
 }) {
+  const t = useTranslations("studio.repurposePanel");
   const [selected, setSelected] = useState<RepurposeChannel[]>([...REPURPOSE_CHANNELS]);
 
   function toggle(channel: RepurposeChannel) {
@@ -80,8 +85,8 @@ export function RepurposePanel({
 
   return (
     <Panel
-      aria-label="Repurpose"
-      title="Repurpose"
+      aria-label={t("ariaLabel")}
+      title={t("title")}
       action={
         <Button
           variant="secondary"
@@ -89,7 +94,7 @@ export function RepurposePanel({
           disabled={!canGenerate || isLoading || selected.length === 0}
           onClick={() => onGenerate(selected)}
         >
-          {isLoading ? "Working…" : result ? "Regenerate" : "Generate"}
+          {isLoading ? t("working") : result ? t("regenerate") : t("generate")}
         </Button>
       }
     >
@@ -97,10 +102,10 @@ export function RepurposePanel({
         disabled={!canGenerate || isLoading}
         className="flex flex-wrap gap-1.5 disabled:opacity-50"
       >
-        <legend className="sr-only">Channels to generate</legend>
+        <legend className="sr-only">{t("channelsToGenerate")}</legend>
         {REPURPOSE_CHANNELS.map((channel) => {
           const active = selected.includes(channel);
-          const meta = CHANNEL_META[channel];
+          const key = CHANNEL_KEY[channel];
           return (
             <label
               key={channel}
@@ -110,7 +115,7 @@ export function RepurposePanel({
                   ? "border-accent-dim bg-accent-dim/20 text-accent"
                   : "border-ink-700 text-ink-400 hover:border-ink-600",
               )}
-              title={meta.hint}
+              title={t(`channel.${key}.hint`)}
             >
               <input
                 type="checkbox"
@@ -118,7 +123,7 @@ export function RepurposePanel({
                 onChange={() => toggle(channel)}
                 className="sr-only"
               />
-              {meta.label}
+              {t(`channel.${key}.label`)}
             </label>
           );
         })}
@@ -130,7 +135,7 @@ export function RepurposePanel({
         {result ? (
           <div className="flex flex-col gap-3">
             {result.xThread?.length ? (
-              <ResultBlock label={`X thread (${result.xThread.length})`}>
+              <ResultBlock label={t("xThreadCount", { count: result.xThread.length })}>
                 <ol className="flex flex-col gap-2">
                   {result.xThread.map((tweet, index) => (
                     <li key={index} className="flex items-start gap-2">
@@ -145,7 +150,7 @@ export function RepurposePanel({
             ) : null}
 
             {result.linkedin ? (
-              <ResultBlock label="LinkedIn">
+              <ResultBlock label={t("linkedin")}>
                 <div className="flex items-start gap-2">
                   <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-ink-200">
                     {result.linkedin}
@@ -156,7 +161,7 @@ export function RepurposePanel({
             ) : null}
 
             {result.facebook ? (
-              <ResultBlock label="Facebook">
+              <ResultBlock label={t("facebook")}>
                 <div className="flex items-start gap-2">
                   <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-ink-200">
                     {result.facebook}
@@ -167,12 +172,12 @@ export function RepurposePanel({
             ) : null}
 
             {result.emailTeaser ? (
-              <ResultBlock label="Email teaser">
+              <ResultBlock label={t("emailTeaser")}>
                 <div className="flex flex-col gap-2">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-[0.7rem] uppercase tracking-wider text-ink-600">
-                        Subject
+                        {t("subject")}
                       </p>
                       <p className="text-sm text-ink-200">{result.emailTeaser.subject}</p>
                     </div>
@@ -181,7 +186,7 @@ export function RepurposePanel({
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-[0.7rem] uppercase tracking-wider text-ink-600">
-                        Preheader
+                        {t("preheader")}
                       </p>
                       <p className="text-sm text-ink-200">{result.emailTeaser.preheader}</p>
                     </div>
@@ -189,7 +194,7 @@ export function RepurposePanel({
                   </div>
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[0.7rem] uppercase tracking-wider text-ink-600">Body</p>
+                      <p className="text-[0.7rem] uppercase tracking-wider text-ink-600">{t("body")}</p>
                       <p className="whitespace-pre-wrap text-sm text-ink-200">
                         {result.emailTeaser.body}
                       </p>
@@ -204,9 +209,7 @@ export function RepurposePanel({
 
         {!result && !error ? (
           <p className="text-sm text-ink-400">
-            {canGenerate
-              ? "Pick channels and turn this article into social posts and an email teaser."
-              : "Available once the article is written."}
+            {canGenerate ? t("pickChannels") : t("availableOnceWritten")}
           </p>
         ) : null}
       </div>

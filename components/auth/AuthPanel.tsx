@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
@@ -23,6 +24,7 @@ const INPUT_CLASS =
   "focus-visible:ring-accent/40";
 
 export function AuthPanel() {
+  const t = useTranslations("auth");
   const { supabase, user, ready, enabled } = useSession();
   const ids = useId();
   const emailRef = useRef<HTMLInputElement>(null);
@@ -50,14 +52,14 @@ export function AuthPanel() {
           href="/app/usage"
           className="text-sm text-ink-400 underline decoration-ink-700 underline-offset-2 transition-colors hover:text-accent hover:decoration-accent"
         >
-          Usage
+          {t("usage")}
         </Link>
         <Button
           variant="secondary"
           size="sm"
           onClick={() => void supabase?.auth.signOut()}
         >
-          Sign out
+          {t("signOut")}
         </Button>
       </div>
     );
@@ -69,7 +71,7 @@ export function AuthPanel() {
 
     const trimmed = email.trim();
     if (!trimmed) {
-      setError("Enter your email address.");
+      setError(t("enterEmail"));
       emailRef.current?.focus();
       return;
     }
@@ -101,7 +103,7 @@ export function AuthPanel() {
   if (!open) {
     return (
       <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        Sign in to save drafts
+        {t("signInToSaveDrafts")}
       </Button>
     );
   }
@@ -111,8 +113,10 @@ export function AuthPanel() {
       <div aria-live="polite">
         {status === "sent" ? (
           <p className="text-sm text-ink-300">
-            Check <span className="text-ink-200">{email}</span> for a sign-in
-            link.
+            {t.rich("checkEmailForLink", {
+              value: email,
+              em: (chunks) => <span className="text-ink-200">{chunks}</span>,
+            })}
           </p>
         ) : null}
       </div>
@@ -121,7 +125,7 @@ export function AuthPanel() {
         <>
           <form onSubmit={sendMagicLink} className="flex flex-col gap-2">
             <label htmlFor={`${ids}-email`} className="sr-only">
-              Email address
+              {t("emailAddress")}
             </label>
             <div className="flex min-w-0 gap-2">
               <input
@@ -138,13 +142,13 @@ export function AuthPanel() {
                   if (error) setError(null);
                   setEmail(event.target.value);
                 }}
-                placeholder="you@company.com…"
+                placeholder={t("emailPlaceholder")}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${ids}-error` : undefined}
                 className={cn(INPUT_CLASS, error && "border-danger")}
               />
               <Button type="submit" size="sm" disabled={status === "sending"}>
-                {status === "sending" ? "Sending…" : "Send link"}
+                {status === "sending" ? t("sending") : t("sendLink")}
               </Button>
             </div>
             {error ? (
@@ -161,10 +165,10 @@ export function AuthPanel() {
               className="flex-1"
               onClick={signInWithGoogle}
             >
-              Continue with Google
+              {t("continueWithGoogle")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         </>

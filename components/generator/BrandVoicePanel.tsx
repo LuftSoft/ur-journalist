@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
@@ -15,25 +16,20 @@ import { cn } from "@/lib/cn";
 import { INPUT_CLASS, LABEL_CLASS, SELECT_CLASS } from "@/lib/ui";
 import { CollapsiblePanel } from "@/components/ui/Panel";
 
-const SENTENCE_LABEL: Record<SentenceLength, string> = {
-  short: "Mostly short",
-  medium: "Medium",
-  long: "Mostly long",
+// Message-key suffixes for the "studio.brandVoicePanel.sentenceLabel"/
+// "personLabel" namespaces — the schema's own union values aren't valid
+// dotted message-key segments (e.g. "first-singular").
+const SENTENCE_LABEL_KEY: Record<SentenceLength, string> = {
+  short: "short",
+  medium: "medium",
+  long: "long",
 };
 
-const PERSON_LABEL: Record<VoicePerson, string> = {
-  "first-singular": "I / me",
-  "first-plural": "We / us",
-  second: "You",
-  third: "They / it",
-};
-
-const FORMALITY_LABEL: Record<number, string> = {
-  1: "1 — very casual",
-  2: "2 — casual",
-  3: "3 — neutral",
-  4: "4 — formal",
-  5: "5 — very formal",
+const PERSON_LABEL_KEY: Record<VoicePerson, string> = {
+  "first-singular": "firstSingular",
+  "first-plural": "firstPlural",
+  second: "second",
+  third: "third",
 };
 
 const MIN_SAMPLES = 3;
@@ -173,12 +169,14 @@ function ProfileEditor({
   saving: boolean;
   error: string | null;
 }) {
+  const t = useTranslations("studio.brandVoicePanel");
+  const tCommon = useTranslations("common");
   const ids = useId();
   return (
     <div className="flex flex-col gap-4">
       <div>
         <label htmlFor={`${ids}-name`} className={LABEL_CLASS}>
-          Name this voice
+          {t("nameThisVoice")}
         </label>
         <input
           id={`${ids}-name`}
@@ -187,14 +185,14 @@ function ProfileEditor({
           className={INPUT_CLASS}
           value={name}
           onChange={(event) => onNameChange(event.target.value)}
-          placeholder="Company blog, personal newsletter…"
+          placeholder={t("namePlaceholder")}
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor={`${ids}-sentence`} className={LABEL_CLASS}>
-            Sentence length
+            {t("sentenceLength")}
           </label>
           <select
             id={`${ids}-sentence`}
@@ -209,7 +207,7 @@ function ProfileEditor({
           >
             {SENTENCE_LENGTHS.map((value) => (
               <option key={value} value={value}>
-                {SENTENCE_LABEL[value]}
+                {t(`sentenceLabel.${SENTENCE_LABEL_KEY[value]}`)}
               </option>
             ))}
           </select>
@@ -217,7 +215,7 @@ function ProfileEditor({
 
         <div>
           <label htmlFor={`${ids}-person`} className={LABEL_CLASS}>
-            Point of view
+            {t("pointOfView")}
           </label>
           <select
             id={`${ids}-person`}
@@ -229,7 +227,7 @@ function ProfileEditor({
           >
             {VOICE_PERSONS.map((value) => (
               <option key={value} value={value}>
-                {PERSON_LABEL[value]}
+                {t(`personLabel.${PERSON_LABEL_KEY[value]}`)}
               </option>
             ))}
           </select>
@@ -238,7 +236,7 @@ function ProfileEditor({
 
       <div>
         <label htmlFor={`${ids}-formality`} className={LABEL_CLASS}>
-          Formality
+          {t("formality")}
         </label>
         <select
           id={`${ids}-formality`}
@@ -250,15 +248,15 @@ function ProfileEditor({
         >
           {[1, 2, 3, 4, 5].map((value) => (
             <option key={value} value={value}>
-              {FORMALITY_LABEL[value]}
+              {t(`formalityLabel.${value}`)}
             </option>
           ))}
         </select>
       </div>
 
       <TagInput
-        label="Vocabulary"
-        hint="words they actually use, comma separated"
+        label={t("vocabularyLabel")}
+        hint={t("vocabularyHint")}
         values={profile.vocabulary}
         onChange={(vocabulary) => onProfileChange({ ...profile, vocabulary })}
         max={15}
@@ -266,8 +264,8 @@ function ProfileEditor({
       />
 
       <TagInput
-        label="Banned words"
-        hint="terms they never use, comma separated"
+        label={t("bannedWordsLabel")}
+        hint={t("bannedWordsHint")}
         values={profile.bannedWords}
         onChange={(bannedWords) => onProfileChange({ ...profile, bannedWords })}
         max={15}
@@ -275,8 +273,8 @@ function ProfileEditor({
       />
 
       <LineListInput
-        label="Structural habits"
-        hint="one per line, up to 8"
+        label={t("structuralHabitsLabel")}
+        hint={t("structuralHabitsHint")}
         values={profile.structuralHabits}
         onChange={(structuralHabits) =>
           onProfileChange({ ...profile, structuralHabits })
@@ -286,8 +284,8 @@ function ProfileEditor({
       />
 
       <LineListInput
-        label="Example openings"
-        hint="one per line, up to 3"
+        label={t("exampleOpeningsLabel")}
+        hint={t("exampleOpeningsHint")}
         values={profile.exampleOpenings}
         onChange={(exampleOpenings) =>
           onProfileChange({ ...profile, exampleOpenings })
@@ -304,10 +302,10 @@ function ProfileEditor({
           disabled={saving || name.trim().length === 0}
           onClick={onSave}
         >
-          {saving ? "Saving…" : "Save voice"}
+          {saving ? t("saving") : t("saveVoice")}
         </Button>
         <Button variant="secondary" size="sm" disabled={saving} onClick={onCancel}>
-          Cancel
+          {tCommon("cancel")}
         </Button>
       </div>
     </div>
@@ -329,22 +327,26 @@ function SampleEditor({
   extracting: boolean;
   error: string | null;
 }) {
+  const t = useTranslations("studio.brandVoicePanel");
+  const tCommon = useTranslations("common");
   const ready = samples.filter((s) => s.trim().length >= MIN_SAMPLE_CHARS).length;
   const canExtract = ready >= MIN_SAMPLES && !extracting;
 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-ink-400">
-        Paste {MIN_SAMPLES}–{MAX_SAMPLES} pieces of existing writing — from a
-        blog, a newsletter, anywhere — and the model extracts a style profile
-        from them. Each sample needs at least {MIN_SAMPLE_CHARS} characters.
+        {t("pasteSamples", {
+          min: MIN_SAMPLES,
+          max: MAX_SAMPLES,
+          minChars: MIN_SAMPLE_CHARS,
+        })}
       </p>
 
       {samples.map((sample, index) => (
         <div key={index}>
           <div className="mb-1.5 flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-ink-400">
-              Sample {index + 1}
+              {t("sampleLabel", { n: index + 1 })}
             </span>
             {samples.length > MIN_SAMPLES ? (
               <button
@@ -352,7 +354,7 @@ function SampleEditor({
                 className="text-xs text-ink-500 hover:text-danger"
                 onClick={() => onChange(samples.filter((_, i) => i !== index))}
               >
-                Remove
+                {t("remove")}
               </button>
             ) : null}
           </div>
@@ -366,7 +368,7 @@ function SampleEditor({
               next[index] = event.target.value;
               onChange(next);
             }}
-            placeholder="Paste a full post or a long excerpt…"
+            placeholder={t("samplePlaceholder")}
           />
         </div>
       ))}
@@ -378,7 +380,7 @@ function SampleEditor({
           className="self-start"
           onClick={() => onChange([...samples, ""])}
         >
-          + Add another sample ({samples.length}/{MAX_SAMPLES})
+          {t("addAnotherSample", { count: samples.length, max: MAX_SAMPLES })}
         </Button>
       ) : null}
 
@@ -386,10 +388,10 @@ function SampleEditor({
 
       <div className="flex gap-2">
         <Button size="sm" disabled={!canExtract} onClick={onExtract}>
-          {extracting ? "Reading the samples…" : "Extract style"}
+          {extracting ? t("readingSamples") : t("extractStyle")}
         </Button>
         <Button variant="secondary" size="sm" disabled={extracting} onClick={onCancel}>
-          Cancel
+          {tCommon("cancel")}
         </Button>
       </div>
     </div>
@@ -413,6 +415,8 @@ export function BrandVoicePanel({
   onDelete: (id: string) => Promise<void>;
   isRemote: boolean;
 }) {
+  const t = useTranslations("studio.brandVoicePanel");
+  const tCommon = useTranslations("common");
   const { enabled: authAvailable } = useSession();
 
   const [mode, setMode] = useState<"list" | "samples" | "editor">("list");
@@ -457,7 +461,7 @@ export function BrandVoicePanel({
       setName("");
       setMode("editor");
     } catch (caught) {
-      setExtractError(describeError(caught, "Could not extract a style profile."));
+      setExtractError(describeError(caught, t("couldNotExtract")));
     } finally {
       setExtracting(false);
     }
@@ -472,7 +476,7 @@ export function BrandVoicePanel({
       onSelect({ id, name: name.trim(), profile, createdAt: Date.now(), updatedAt: Date.now() });
       backToList();
     } catch (caught) {
-      setSaveError(describeError(caught, "Could not save the voice."));
+      setSaveError(describeError(caught, t("couldNotSave")));
     } finally {
       setSaving(false);
     }
@@ -493,21 +497,21 @@ export function BrandVoicePanel({
 
   return (
     <CollapsiblePanel
-      aria-label="Brand voice"
-      title="Brand voice"
+      aria-label={t("title")}
+      title={t("title")}
       summary={
         !authAvailable
-          ? "unavailable here"
+          ? tCommon("unavailableHere")
           : !isRemote
-            ? "sign in to use"
+            ? tCommon("signInToUse")
             : voices.length > 0
-              ? `${voices.length} saved`
-              : "make it sound like you"
+              ? t("savedCount", { count: voices.length })
+              : t("summaryDefault")
       }
       action={
         mode === "list" && isRemote ? (
           <Button variant="secondary" size="sm" onClick={startNew}>
-            + New
+            {t("newButton")}
           </Button>
         ) : null
       }
@@ -515,12 +519,11 @@ export function BrandVoicePanel({
 
       {!authAvailable ? (
         <p className="mt-2 text-sm text-ink-400">
-          Not available on this deployment.
+          {t("notAvailable")}
         </p>
       ) : !isRemote ? (
         <p className="mt-2 text-sm text-ink-400">
-          Sign in to extract a style profile from your own writing and reuse
-          it across articles.
+          {t("signInPrompt")}
         </p>
       ) : mode === "samples" ? (
         <div className="mt-3">
@@ -549,7 +552,7 @@ export function BrandVoicePanel({
       ) : (
         <div className="mt-3">
           <p className="mb-2 text-[0.7rem] text-ink-600">
-            Applies to the outline, article, section rewrites and SEO copy.
+            {t("appliesTo")}
           </p>
           <ul className="flex flex-col gap-0.5">
             <li>
@@ -563,7 +566,7 @@ export function BrandVoicePanel({
                     : "border-transparent text-ink-400 hover:border-ink-700 hover:bg-ink-850",
                 )}
               >
-                None — default house style
+                {t("noneDefault")}
               </button>
             </li>
             {voices.map((voice) => (
@@ -589,7 +592,7 @@ export function BrandVoicePanel({
                   className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                   onClick={() => startEdit(voice)}
                 >
-                  Edit
+                  {t("edit")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -605,7 +608,7 @@ export function BrandVoicePanel({
           </ul>
           {voices.length === 0 ? (
             <p className="mt-2 text-sm text-ink-400">
-              No saved voices yet. &ldquo;+ New&rdquo; extracts one from your writing.
+              {t("noSavedVoices")}
             </p>
           ) : null}
         </div>

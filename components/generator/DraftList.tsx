@@ -1,25 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { memo } from "react";
 import { useSession } from "@/components/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
+import { useRelativeTime } from "@/lib/hooks/useRelativeTime";
 import type { Draft } from "@/lib/store";
 import { cn } from "@/lib/cn";
 import { Panel } from "@/components/ui/Panel";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function relativeTime(timestamp: number): string {
-  const elapsed = Date.now() - timestamp;
-  if (elapsed < 60_000) return "just now";
-  if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)}m ago`;
-  if (elapsed < DAY_MS) return `${Math.floor(elapsed / 3_600_000)}h ago`;
-  return `${Math.floor(elapsed / DAY_MS)}d ago`;
-}
-
-function draftLabel(draft: Draft): string {
-  return draft.outline?.title?.trim() || draft.brief.topic.trim() || "Untitled";
-}
 
 const DraftRow = memo(function DraftRow({
   draft,
@@ -32,6 +20,10 @@ const DraftRow = memo(function DraftRow({
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useTranslations("studio.draftList");
+  const relativeTime = useRelativeTime();
+  const label = draft.outline?.title?.trim() || draft.brief.topic.trim() || t("untitled");
+
   return (
     <li
       className={cn(
@@ -47,7 +39,7 @@ const DraftRow = memo(function DraftRow({
         className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 rounded"
       >
         <span className="block truncate text-sm text-ink-200">
-          {draftLabel(draft)}
+          {label}
         </span>
         <span className="block text-[0.7rem] text-ink-600">
           {relativeTime(draft.updatedAt)}
@@ -56,7 +48,7 @@ const DraftRow = memo(function DraftRow({
       <Button
         variant="ghost"
         size="sm"
-        aria-label={`Delete draft: ${draftLabel(draft)}`}
+        aria-label={t("deleteDraft", { name: label })}
         className="shrink-0 opacity-0 transition-opacity hover:not-disabled:text-danger focus-visible:opacity-100 group-hover:opacity-100"
         onClick={() => onDelete(draft.id)}
       >
@@ -81,31 +73,32 @@ export function DraftList({
   onDelete: (id: string) => void;
   onNew: () => void;
 }) {
+  const t = useTranslations("studio.draftList");
   // Don't dangle "sign in to keep them" at someone running the app with no
   // Supabase project configured — there is no sign-in for them to reach.
   const { enabled: authAvailable } = useSession();
 
   return (
     <Panel
-      aria-label="Saved drafts"
-      title="Drafts"
+      aria-label={t("ariaLabel")}
+      title={t("title")}
       action={
         <Button variant="secondary" size="sm" onClick={onNew}>
-          New
+          {t("new")}
         </Button>
       }
     >
       <p className="-mt-2 text-[0.7rem] text-ink-600">
         {isRemote
-          ? "Saved to your account."
+          ? t("savedToAccount")
           : authAvailable
-            ? "Saved in this browser only. Sign in to keep them."
-            : "Saved in this browser only."}
+            ? t("savedLocallySignIn")
+            : t("savedLocally")}
       </p>
 
       {drafts.length === 0 ? (
         <p className="mt-3 text-sm text-ink-400">
-          Nothing saved yet. Drafts appear here as you write.
+          {t("nothingSavedYet")}
         </p>
       ) : (
         <ul className="mt-3 flex flex-col gap-0.5">

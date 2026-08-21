@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { memo, useId } from "react";
 import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { Button } from "@/components/ui/Button";
@@ -33,6 +34,7 @@ const SectionRow = memo(function SectionRow({
   onMove: (index: number, direction: -1 | 1) => void;
   onRemove: (index: number) => void;
 }) {
+  const t = useTranslations("studio.outlineEditor");
   const ids = useId();
   const headingId = `${ids}-heading`;
   const pointsId = `${ids}-points`;
@@ -47,7 +49,7 @@ const SectionRow = memo(function SectionRow({
       </span>
 
       <label htmlFor={headingId} className="sr-only">
-        Section {index + 1} heading
+        {t("sectionHeading", { n: index + 1 })}
       </label>
       {/* A textarea, not an input: headings run long in Vietnamese and this
           rail is ~28rem wide, so an input scrolls the end of the heading out
@@ -65,7 +67,7 @@ const SectionRow = memo(function SectionRow({
       />
 
       <label htmlFor={pointsId} className="sr-only">
-        Section {index + 1} key points, one per line
+        {t("sectionKeyPoints", { n: index + 1 })}
       </label>
       <AutoTextarea
         id={pointsId}
@@ -85,7 +87,7 @@ const SectionRow = memo(function SectionRow({
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Move section ${index + 1} up`}
+            aria-label={t("moveUp", { n: index + 1 })}
             disabled={index === 0}
             onClick={() => onMove(index, -1)}
           >
@@ -94,7 +96,7 @@ const SectionRow = memo(function SectionRow({
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Move section ${index + 1} down`}
+            aria-label={t("moveDown", { n: index + 1 })}
             disabled={index === total - 1}
             onClick={() => onMove(index, 1)}
           >
@@ -103,12 +105,12 @@ const SectionRow = memo(function SectionRow({
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Remove section ${index + 1}`}
+            aria-label={t("removeSection", { n: index + 1 })}
             disabled={total <= 1}
             className="ml-auto hover:not-disabled:text-danger"
             onClick={() => onRemove(index)}
           >
-            Remove
+            {t("remove")}
           </Button>
         </div>
       ) : null}
@@ -133,6 +135,7 @@ export function OutlineEditor({
   onApprove: () => void;
   onRestart: () => void;
 }) {
+  const t = useTranslations("studio.outlineEditor");
   const ids = useId();
 
   function updateSection(index: number, next: OutlineSection) {
@@ -159,7 +162,7 @@ export function OutlineEditor({
   function addSection() {
     onChange({
       ...outline,
-      sections: [...outline.sections, { heading: "New section", keyPoints: [""] }],
+      sections: [...outline.sections, { heading: t("newSectionDefault"), keyPoints: [""] }],
     });
   }
 
@@ -167,10 +170,10 @@ export function OutlineEditor({
     <section aria-labelledby={`${ids}-title`} className="flex flex-col gap-4">
       <header>
         <p className="mb-2 text-xs font-medium uppercase tracking-wider text-accent">
-          {isStreaming ? "Planning…" : "Step 2 — your outline"}
+          {isStreaming ? t("planning") : t("step2")}
         </p>
         <label htmlFor={`${ids}-title`} className="sr-only">
-          Article title
+          {t("articleTitle")}
         </label>
         <AutoTextarea
           id={`${ids}-title`}
@@ -185,7 +188,7 @@ export function OutlineEditor({
           onChange={(event) => onChange({ ...outline, title: event.target.value })}
         />
         <label htmlFor={`${ids}-angle`} className="sr-only">
-          Article angle
+          {t("articleAngle")}
         </label>
         <AutoTextarea
           id={`${ids}-angle`}
@@ -216,10 +219,10 @@ export function OutlineEditor({
       {editable ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" onClick={addSection}>
-            + Add section
+            {t("addSection")}
           </Button>
           <Button variant="ghost" size="sm" onClick={onRestart}>
-            Start over
+            {t("startOver")}
           </Button>
         </div>
       ) : null}
@@ -230,7 +233,7 @@ export function OutlineEditor({
         onClick={onApprove}
         className="w-full"
       >
-        {isWriting ? "Writing…" : "Write the article →"}
+        {isWriting ? t("writing") : t("writeTheArticle")}
       </Button>
     </section>
   );

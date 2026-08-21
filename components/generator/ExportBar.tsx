@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { SeoMeta } from "@/lib/ai/schemas";
@@ -40,6 +41,7 @@ export function ExportBar({
   seo: SeoMeta | null;
   disabled: boolean;
 }) {
+  const t = useTranslations("studio.exportBar");
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -80,7 +82,7 @@ export function ExportBar({
         disabled={disabled}
         onClick={copyMarkdown}
       >
-        <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+        <span aria-live="polite">{copied ? t("copied") : t("copy")}</span>
       </Button>
       <Button
         variant="paper"

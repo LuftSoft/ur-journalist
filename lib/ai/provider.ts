@@ -2,6 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { openai } from "@ai-sdk/openai";
 import type { LanguageModel, streamText } from "ai";
+import { getTranslations } from "next-intl/server";
 
 // generateText/streamText/generateObject/streamObject all share this shape;
 // pulled from streamText's params rather than imported directly since the
@@ -94,7 +95,13 @@ export const TOKEN_CAPS = {
   repurpose: 1400,
 } as const;
 
-function missingKeyReason(): string | null {
+// Same reasoning as lib/guard.ts's own errorMessages(): no request-scoped
+// locale outside a [locale] segment, so it's passed explicitly.
+function errorMessages() {
+  return getTranslations({ locale: "en", namespace: "errors" });
+}
+
+async function missingKeyReason(): Promise<string | null> {
   const provider = activeProvider();
   const key =
     provider === "anthropic"
@@ -103,14 +110,16 @@ function missingKeyReason(): string | null {
         ? process.env.GEMINI_API_KEY
         : process.env.OPENAI_API_KEY;
   if (!key) {
-    return `Server is missing the API key for the "${provider}" provider.`;
+    const t = await errorMessages();
+    return t("missingApiKey", { provider });
   }
   return null;
 }
 
-export function generationDisabledReason(): string | null {
+export async function generationDisabledReason(): Promise<string | null> {
   if (process.env.AI_KILL_SWITCH === "true") {
-    return "Generation is temporarily disabled. Please try again later.";
+    const t = await errorMessages();
+    return t("generationDisabled");
   }
   return missingKeyReason();
 }
@@ -121,9 +130,10 @@ export function generationDisabledReason(): string | null {
  * Without this, turning off an abused support widget would also take down the
  * product demo — which is the thing the whole site exists to show.
  */
-export function chatDisabledReason(): string | null {
+export async function chatDisabledReason(): Promise<string | null> {
   if (process.env.AI_KILL_SWITCH === "true" || process.env.CHAT_KILL_SWITCH === "true") {
-    return "Chat is temporarily unavailable. Email tanngoc.dev@gmail.com and you'll get a real answer.";
+    const t = await errorMessages();
+    return t("chatDisabled");
   }
   return missingKeyReason();
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { memo, useEffect, useRef, useState } from "react";
 import { LeadForm } from "@/components/chat/LeadForm";
 import { Button } from "@/components/ui/Button";
@@ -11,17 +12,7 @@ type Message = { role: "user" | "assistant"; content: string };
 const STORAGE_KEY = "aiwriter.chat.v1";
 const MAX_STORED = 20;
 
-const OPENING: Message = {
-  role: "assistant",
-  content:
-    "Ask me anything about this tool — what it can do, what it can't, or whether it fits what you're working on.",
-};
-
-const SUGGESTIONS = [
-  "Can it write in Vietnamese?",
-  "What does it cost?",
-  "Can you build something like this for us?",
-];
+const SUGGESTION_KEYS = ["suggestion1", "suggestion2", "suggestion3"] as const;
 
 /**
  * Buying intent, detected with keywords rather than another model call.
@@ -56,6 +47,9 @@ const Bubble = memo(function Bubble({
 });
 
 export function ChatWidget() {
+  const t = useTranslations("chat.widget");
+  const OPENING: Message = { role: "assistant", content: t("opening") };
+
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([OPENING]);
   const [input, setInput] = useState("");
@@ -133,7 +127,11 @@ export function ChatWidget() {
 
     const reply = await stream.start({
       url: "/api/chat",
-      body: { messages: next.filter((m) => m !== OPENING) },
+      // The opening greeting is always messages[0] and never appended again,
+      // so index is a stable way to exclude it — object identity isn't:
+      // OPENING is a fresh object every render (it's built from `t()`), so
+      // comparing by reference would silently stop filtering it out.
+      body: { messages: next.filter((_, i) => i !== 0) },
     });
 
     if (reply) setMessages([...next, { role: "assistant", content: reply }]);
@@ -147,19 +145,19 @@ export function ChatWidget() {
       <button
         ref={triggerRef}
         type="button"
-        aria-label={open ? "Close chat" : "Ask a question about this tool"}
+        aria-label={open ? t("closeChat") : t("askAQuestion")}
         aria-expanded={open}
         onClick={() => (open ? close() : openPanel())}
         className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-medium text-on-accent shadow-lg transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 active:scale-95"
       >
         <span aria-hidden="true">{open ? "✕" : "💬"}</span>
-        <span>{open ? "Close" : "Ask"}</span>
+        <span>{open ? t("close") : t("ask")}</span>
       </button>
 
       {open ? (
         <div
           role="dialog"
-          aria-label="Chat about this tool"
+          aria-label={t("dialogLabel")}
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
           }}
@@ -167,10 +165,10 @@ export function ChatWidget() {
         >
           <div className="border-b border-ink-800 px-4 py-3">
             <h2 className="text-sm font-medium text-ink-200">
-              Questions about Outline
+              {t("heading")}
             </h2>
             <p className="mt-0.5 text-[0.7rem] text-ink-600">
-              An assistant, not a human. It only knows about this tool.
+              {t("subheading")}
             </p>
           </div>
 
@@ -201,17 +199,20 @@ export function ChatWidget() {
 
             {messages.length === 1 && !stream.isStreaming ? (
               <ul className="mt-1 flex flex-col gap-1.5">
-                {SUGGESTIONS.map((suggestion) => (
-                  <li key={suggestion}>
-                    <button
-                      type="button"
-                      onClick={() => void send(suggestion)}
-                      className="w-full rounded-lg border border-ink-800 px-3 py-1.5 text-left text-xs text-ink-300 transition-colors hover:border-ink-700 hover:text-ink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    >
-                      {suggestion}
-                    </button>
-                  </li>
-                ))}
+                {SUGGESTION_KEYS.map((key) => {
+                  const suggestion = t(key);
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        onClick={() => void send(suggestion)}
+                        className="w-full rounded-lg border border-ink-800 px-3 py-1.5 text-left text-xs text-ink-300 transition-colors hover:border-ink-700 hover:text-ink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        {suggestion}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
 
@@ -236,7 +237,7 @@ export function ChatWidget() {
             className="flex min-w-0 gap-2 border-t border-ink-800 p-3"
           >
             <label htmlFor="chat-input" className="sr-only">
-              Your question
+              {t("yourQuestion")}
             </label>
             <input
               id="chat-input"
@@ -246,7 +247,7 @@ export function ChatWidget() {
               maxLength={1000}
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask something…"
+              placeholder={t("inputPlaceholder")}
               className="h-9 w-full min-w-0 rounded-lg border border-ink-700 bg-ink-850 px-3 text-sm text-ink-200 placeholder:text-ink-600 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
             <Button
@@ -254,7 +255,7 @@ export function ChatWidget() {
               size="sm"
               disabled={stream.isStreaming || !input.trim()}
             >
-              Send
+              {t("send")}
             </Button>
           </form>
         </div>

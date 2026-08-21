@@ -1,15 +1,12 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/cn";
 
 export type Step = "brief" | "outline" | "article";
 
-const STEPS: Array<{ id: Step; label: string; hint: string }> = [
-  { id: "brief", label: "Brief", hint: "topic and constraints" },
-  { id: "outline", label: "Outline", hint: "yours to edit" },
-  { id: "article", label: "Article", hint: "written to the plan" },
-];
+const STEP_IDS: Step[] = ["brief", "outline", "article"];
 
 /**
  * The outline-approval step is the entire product pitch, and the studio never
@@ -23,20 +20,21 @@ const STEPS: Array<{ id: Step; label: string; hint: string }> = [
  * "Start over" button in OutlineEditor is for.
  */
 export function StepRail({ step }: { step: Step }) {
-  const activeIndex = STEPS.findIndex((entry) => entry.id === step);
+  const t = useTranslations("studio.stepRail");
+  const activeIndex = STEP_IDS.findIndex((id) => id === step);
 
   return (
     <ol
-      aria-label="Progress"
+      aria-label={t("progress")}
       className="flex w-full min-w-0 items-center gap-2 sm:gap-3"
     >
-      {STEPS.map((entry, index) => {
+      {STEP_IDS.map((id, index) => {
         const done = index < activeIndex;
         const current = index === activeIndex;
 
         return (
           <li
-            key={entry.id}
+            key={id}
             aria-current={current ? "step" : undefined}
             className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3"
           >
@@ -67,15 +65,15 @@ export function StepRail({ step }: { step: Step }) {
                     current || done ? "text-ink-200" : "text-ink-500",
                   )}
                 >
-                  {entry.label}
+                  {t(`${id}.label`)}
                 </p>
                 <p className="hidden truncate text-[0.7rem] text-ink-600 sm:block">
-                  {entry.hint}
+                  {t(`${id}.hint`)}
                 </p>
               </div>
             </div>
 
-            {index < STEPS.length - 1 ? (
+            {index < STEP_IDS.length - 1 ? (
               <span
                 aria-hidden="true"
                 className="relative mx-1 hidden h-px min-w-4 flex-1 bg-ink-800 sm:block"

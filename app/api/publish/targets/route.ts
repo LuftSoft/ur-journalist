@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import {
   createPublishTargetStore,
   CreatePublishTargetSchema,
@@ -28,11 +29,13 @@ export async function POST(req: Request) {
   const auth = await requirePublishUser();
   if (!auth.ok) return auth.response;
 
+  const t = await getTranslations({ locale: "en", namespace: "errors" });
+
   const body = await req.json().catch(() => null);
   const parsed = CreatePublishTargetSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: "Invalid request.", issues: parsed.error.issues },
+      { error: t("invalidRequest"), issues: parsed.error.issues },
       { status: 400 },
     );
   }
@@ -40,7 +43,7 @@ export async function POST(req: Request) {
   const publisher = getPublisher(parsed.data.provider);
   if (!publisher) {
     return Response.json(
-      { error: `"${parsed.data.provider}" is not supported yet.` },
+      { error: t("providerNotSupported", { provider: parsed.data.provider }) },
       { status: 400 },
     );
   }

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { createPublishTargetStore, getPublisher, requirePublishUser } from "@/lib/publish";
 
 export const runtime = "nodejs";
@@ -15,18 +16,20 @@ export async function POST(
   const auth = await requirePublishUser();
   if (!auth.ok) return auth.response;
 
+  const t = await getTranslations({ locale: "en", namespace: "errors" });
+
   const { id } = await ctx.params;
   const store = createPublishTargetStore(auth.userId);
 
   const credentials = await store.getCredentials(id);
   if (!credentials) {
-    return Response.json({ error: "Publish target not found." }, { status: 404 });
+    return Response.json({ error: t("publishTargetNotFound") }, { status: 404 });
   }
 
   const publisher = getPublisher(credentials.provider);
   if (!publisher) {
     return Response.json(
-      { error: `"${credentials.provider}" is not supported yet.` },
+      { error: t("providerNotSupported", { provider: credentials.provider }) },
       { status: 400 },
     );
   }

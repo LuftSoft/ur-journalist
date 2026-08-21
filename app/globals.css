@@ -21,19 +21,44 @@
   --color-paper-ink: #1c1a17;
   --color-paper-muted: #6b6459;
 
-  --color-accent: #e0a33e;
-  --color-accent-soft: #f0cd8e;
-  --color-accent-dim: #6d4f1b;
+  /* Brand accent — see docs/brand-foundations.md (derived from
+     .claude/template/palette.pdf's "Color" brand-foundations doc). The base
+     brand red (#C2141B, Red 500) is a dark-ground palette itself: on the
+     dark theme's near-black ground it reads closer to a warning color than
+     an accent, which is exactly what the palette's own "on dark grounds the
+     base red loses contrast — step up the ramp to 300 or 400" line
+     describes. This block *is* that step-up (dark is this app's default
+     theme); the light override below restores the full-strength Red 500
+     pairing the palette treats as primary ("red on white"). */
+  --color-accent: #d66466; /* Red 400 */
+  --color-accent-soft: #e8a0a1; /* Red 300, hover */
+  --color-accent-dim: #65090e; /* Red 800, pressed */
 
   /* Text sitting on top of `bg-accent` (buttons, chat bubbles). Deliberately
      not one of the ink-* tokens: those invert between themes (see the
      `[data-theme="light"]` override below), but the accent color itself
      doesn't change with theme, so the text paired with it can't either —
      "text-ink-950" on a light-mode background where ink-950 has become
-     near-white would be unreadable on the still-amber button. */
-  --color-on-accent: #0b0b0d;
+     near-white would be unreadable on the still-red button. Ink (#1C1A19)
+     rather than pure black: Red 400 is light enough that near-black text is
+     the higher-contrast pairing, and Ink is the palette's own choice for
+     "body copy, headings on white" — the same hue family as the accent it
+     sits on, just at the opposite end of the ramp. */
+  --color-on-accent: #1c1a19;
 
+  /* Kept distinct from the brand accent on purpose — the palette's own rule
+     is "reserve the signal colors for status only" and "keep red to one
+     voice per surface". If validation errors used the same red as the
+     primary button, every "Publish" CTA would double as an implicit warning
+     next to its own error text. */
   --color-danger: #e5675f;
+
+  /* Signal colors — status only, never brand. Theme-invariant like
+     --color-danger: a "Verified"/"Connection failed" state should read the
+     same regardless of which theme is active. */
+  --color-success: #2f6d4f;
+  --color-warning: #9a6b14;
+  --color-info: #2c4f82;
 
   /* Elevation + edge treatment. Dark UI reads as flat unless the top edge of a
      surface catches a little light; these are the two values that do it, kept
@@ -76,6 +101,13 @@ html {
   --surface-shadow: 0 1px 2px rgba(28, 26, 23, 0.05), 0 12px 28px -20px rgba(28, 26, 23, 0.35);
   --surface-shadow-lifted: 0 1px 3px rgba(28, 26, 23, 0.07), 0 20px 44px -22px rgba(28, 26, 23, 0.4);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2355524c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+  /* Full-strength brand red — the palette's primary pairing ("red on
+     white... the logo field, primary actions, headline accents", 6.2:1
+     AA). White text passes the palette's own spec on Red 500. */
+  --color-accent: #c2141b; /* Red 500 */
+  --color-accent-soft: #f4cbcc; /* Red 200, "tinted fills, hovers" */
+  --color-accent-dim: #870d13; /* Red 700, "small text, hover on red, pressed" */
+  --color-on-accent: #ffffff;
   --color-ink-950: #fbfbfa;
   --color-ink-900: #f4f3f1;
   --color-ink-850: #eeece9;
@@ -380,7 +412,11 @@ body::before {
   margin-top: 1.6em;
 }
 .prose-paper a {
-  color: #8a5a12;
+  /* Signal Blue — the palette's own designated use is "links in product
+     UI"; not var(--color-accent), since .prose-paper is a fixed always-light
+     surface independent of theme (see its own comment further down) and
+     brand red is reserved for the accent, not body-copy links. */
+  color: #2c4f82;
   text-underline-offset: 3px;
   text-decoration-line: underline;
 }

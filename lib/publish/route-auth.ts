@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { currentUserId } from "@/lib/supabase/server";
 
 type AuthOk = { ok: true; userId: string };
@@ -13,10 +14,11 @@ type AuthFail = { ok: false; response: Response };
 export async function requirePublishUser(): Promise<AuthOk | AuthFail> {
   const userId = await currentUserId();
   if (!userId) {
+    const t = await getTranslations({ locale: "en", namespace: "errors" });
     return {
       ok: false,
       response: Response.json(
-        { error: "Sign in to manage connected sites." },
+        { error: t("signInToManageSites") },
         { status: 401 },
       ),
     };

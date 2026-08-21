@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import {
   createPublishTargetStore,
   getPublisher,
@@ -23,11 +24,13 @@ export async function POST(
   const auth = await requirePublishUser();
   if (!auth.ok) return auth.response;
 
+  const t = await getTranslations({ locale: "en", namespace: "errors" });
+
   const body = await req.json().catch(() => null);
   const parsed = PublishDraftRequestSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json(
-      { error: "Invalid request.", issues: parsed.error.issues },
+      { error: t("invalidRequest"), issues: parsed.error.issues },
       { status: 400 },
     );
   }
@@ -36,13 +39,13 @@ export async function POST(
   const store = createPublishTargetStore(auth.userId);
   const credentials = await store.getCredentials(id);
   if (!credentials) {
-    return Response.json({ error: "Publish target not found." }, { status: 404 });
+    return Response.json({ error: t("publishTargetNotFound") }, { status: 404 });
   }
 
   const publisher = getPublisher(credentials.provider);
   if (!publisher) {
     return Response.json(
-      { error: `"${credentials.provider}" is not supported yet.` },
+      { error: t("providerNotSupported", { provider: credentials.provider }) },
       { status: 400 },
     );
   }
@@ -57,7 +60,7 @@ export async function POST(
     return Response.json(result);
   } catch (caught) {
     return Response.json(
-      { error: caught instanceof Error ? caught.message : "Publish failed." },
+      { error: caught instanceof Error ? caught.message : t("publishFailed") },
       { status: 502 },
     );
   }

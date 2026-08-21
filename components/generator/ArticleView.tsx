@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import { useDeferredValue, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Outline } from "@/lib/ai/schemas";
@@ -41,6 +42,7 @@ export function ArticleView({
   onRewrite: () => void;
   toolbar: React.ReactNode;
 }) {
+  const t = useTranslations("studio.articleView");
   // The article re-renders on every streamed token. Deferring the value the
   // markdown renderer sees keeps the surrounding controls responsive during a
   // 40-second stream — without this the whole panel feels janky.
@@ -65,8 +67,8 @@ export function ArticleView({
             aria-live="polite"
           >
             {busy
-              ? "Writing…"
-              : `${stats.words} words · ${stats.minutes} min read`}
+              ? t("writing")
+              : t("wordsAndMinutes", { words: stats.words, minutes: stats.minutes })}
           </p>
           <div className="flex min-w-0 items-center gap-1.5">{toolbar}</div>
         </div>
@@ -89,13 +91,14 @@ export function ArticleView({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3"
         >
           <p className="min-w-0 text-sm text-ink-200">
-            <span className="font-medium text-danger">Incomplete draft.</span>{" "}
-            The model stopped after writing{" "}
-            {outline ? outline.sections.length - missingSections : 0} of{" "}
-            {outline?.sections.length ?? 0} sections.
+            <span className="font-medium text-danger">{t("incompleteDraft")}</span>{" "}
+            {t("stoppedAfter", {
+              written: outline ? outline.sections.length - missingSections : 0,
+              total: outline?.sections.length ?? 0,
+            })}
           </p>
           <Button variant="secondary" size="sm" onClick={onRewrite}>
-            Write it again
+            {t("writeItAgain")}
           </Button>
         </div>
       ) : null}
@@ -103,7 +106,7 @@ export function ArticleView({
       {outline && !isStreaming && markdown ? (
         <div className="rounded-xl border border-ink-800 bg-ink-900/60 p-3">
           <p className="mb-2 text-xs font-medium uppercase tracking-wider text-ink-400">
-            Not happy with a section? Rewrite just that one.
+            {t("rewritePrompt")}
           </p>
           <ul className="flex flex-wrap gap-1.5">
             {outline.sections.map((section, index) => (
@@ -116,7 +119,7 @@ export function ArticleView({
                   className="max-w-[18rem]"
                 >
                   <span className="truncate">
-                    {regeneratingIndex === index ? "Rewriting… " : ""}
+                    {regeneratingIndex === index ? t("rewriting") : ""}
                     {section.heading}
                   </span>
                 </Button>

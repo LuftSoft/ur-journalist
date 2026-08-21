@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { cn } from "@/lib/cn";
 
+// `labelKey` looks up the text in the "nav" namespace rather than storing it
+// here, so the copy lives in messages/en.json like everything else.
 const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/app", label: "Write" },
+  { href: "/", labelKey: "home" },
+  { href: "/app", labelKey: "write" },
 ] as const;
 
 const LINK =
@@ -80,6 +83,7 @@ function MenuIcon({ open }: { open: boolean }) {
  * layout that read session state would undo exactly that.
  */
 export function Navbar() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -144,10 +148,10 @@ export function Navbar() {
               style={{ transformOrigin: "13.2px 2.9px" }}
             />
           </svg>
-          Outline
+          {t("logo")}
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-6 sm:flex">
+        <nav aria-label={t("primary")} className="hidden items-center gap-6 sm:flex">
           {NAV_LINKS.map((link) => {
             const active = pathname === link.href;
             return (
@@ -160,7 +164,7 @@ export function Navbar() {
                   active ? "text-ink-200" : "text-ink-400 hover:text-ink-200",
                 )}
               >
-                {link.label}
+                {t(link.labelKey)}
                 {/* One underline element shared across the links via layoutId,
                     so switching routes slides it instead of cross-fading two
                     separate bars. */}
@@ -179,13 +183,13 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Link href="/app" className={cn(CTA, "hidden sm:inline-flex")}>
-            Try it free
+            {t("tryItFree")}
           </Link>
 
           <button
             ref={triggerRef}
             type="button"
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label={open ? t("closeMenu") : t("openMenu")}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
             className="inline-flex size-9 items-center justify-center rounded-lg border border-ink-800 text-ink-300 transition-colors hover:border-ink-600 hover:bg-ink-850 hover:text-ink-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 sm:hidden"
@@ -199,14 +203,14 @@ export function Navbar() {
         {open ? (
           <motion.div
             role="dialog"
-            aria-label="Menu"
+            aria-label={t("menu")}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden border-b border-ink-800 bg-ink-950 sm:hidden"
           >
-            <nav aria-label="Primary" className="flex flex-col gap-1 px-5 py-4">
+            <nav aria-label={t("primary")} className="flex flex-col gap-1 px-5 py-4">
               {NAV_LINKS.map((link, index) => (
                 <Link
                   key={link.href}
@@ -221,11 +225,11 @@ export function Navbar() {
                       : "text-ink-300 hover:bg-ink-850 hover:text-ink-200",
                   )}
                 >
-                  {link.label}
+                  {t(link.labelKey)}
                 </Link>
               ))}
               <Link href="/app" onClick={close} className={cn(CTA, "mt-2 h-11")}>
-                Try it free
+                {t("tryItFree")}
               </Link>
             </nav>
           </motion.div>

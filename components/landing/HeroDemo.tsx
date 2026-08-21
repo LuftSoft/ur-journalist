@@ -1,9 +1,13 @@
+import { getTranslations } from "next-intl/server";
+
+// `labelKey` is a stable React key only — these rows render as abstract bars,
+// never as text, so there's nothing here for messages/en.json to translate.
 const OUTLINE_ROWS = [
-  { width: "78%", label: "The cost of premature sharding" },
-  { width: "64%", label: "What actually breaks first" },
-  { width: "83%", label: "Three cheaper fixes to try" },
-  { width: "58%", label: "When sharding is the answer" },
-];
+  { width: "78%", labelKey: "sharding" },
+  { width: "64%", labelKey: "breaksFirst" },
+  { width: "83%", labelKey: "cheaperFixes" },
+  { width: "58%", labelKey: "shardingAnswer" },
+] as const;
 
 const ARTICLE_LINES = [
   "94%", "88%", "72%", "0", "91%", "85%", "79%", "64%", "0", "89%", "76%",
@@ -15,7 +19,8 @@ const ARTICLE_LINES = [
  * A Server Component with zero client JS — every moving part is a CSS keyframe.
  * The container is fixed-height on purpose: nothing here may shift layout.
  */
-export function HeroDemo() {
+export async function HeroDemo() {
+  const t = await getTranslations("landing.heroDemo");
   return (
     <div
       aria-hidden="true"
@@ -25,7 +30,7 @@ export function HeroDemo() {
         {/* Outline rail */}
         <div className="relative">
           <span className="mb-3 block font-mono text-[0.6rem] uppercase tracking-wider text-ink-600">
-            Outline
+            {t("outlineLabel")}
           </span>
 
           <span className="hero-demo-caret absolute left-0 top-7 block h-4 w-0.5 rounded-full bg-accent" />
@@ -33,7 +38,7 @@ export function HeroDemo() {
           <ul className="flex flex-col gap-4 pl-2.5">
             {OUTLINE_ROWS.map((row, index) => (
               <li
-                key={row.label}
+                key={row.labelKey}
                 className="hero-demo-row flex flex-col gap-1.5"
                 style={{ "--i": index } as React.CSSProperties}
               >

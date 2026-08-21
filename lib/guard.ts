@@ -1,8 +1,16 @@
+import { getTranslations } from "next-intl/server";
 import type { z } from "zod";
 import { chatDisabledReason, generationDisabledReason } from "./ai/provider";
 import { checkQuota, recordUsage, type QuotaResult } from "./quota";
 import { chatLimit, checkRateLimit } from "./rate-limit";
 import { currentUserId } from "./supabase/server";
+
+// Route Handlers aren't nested under a locale segment (see i18n/request.ts's
+// own comment on why), so there's no request-scoped locale to read here —
+// pass it explicitly. Fixed to "en" until a second locale actually exists.
+function errorMessages() {
+  return getTranslations({ locale: "en", namespace: "errors" });
+}
 
 type GuardOk<T> = { ok: true; data: T; rate: QuotaResult; userId: string | null };
 type GuardFail = { ok: false; response: Response };
@@ -35,13 +43,14 @@ export async function guard<S extends z.ZodType>(
   schema: S,
   kind: string,
 ): Promise<GuardOk<z.infer<S>> | GuardFail> {
-  const disabled = generationDisabledReason();
+  const disabled = await generationDisabledReason();
   if (disabled) return { ok: false, response: json({ error: disabled }, 503) };
 
   const userPromise = currentUserId();
   const bodyPromise = req.json().catch(() => null);
+  const tPromise = errorMessages();
 
-  const [userId, body] = await Promise.all([userPromise, bodyPromise]);
+  const [userId, body, t] = await Promise.all([userPromise, bodyPromise, tPromise]);
   const rate = await checkQuota(req, userId);
 
   if (!rate.success) {
@@ -55,8 +64,8 @@ export async function guard<S extends z.ZodType>(
         {
           error:
             rate.scope === "user"
-              ? `You've used all ${rate.limit} generations for today. Resets in about ${hours}h.`
-              : `You've used all ${rate.limit} free generations for today. Sign in for a higher limit, or come back in about ${hours}h.`,
+              ? t("quotaExceededUser", { limit: rate.limit, hours })
+              : t("quotaExceededAnon", { limit: rate.limit, hours }),
           rateLimited: true,
           canSignInForMore: rate.scope === "ip",
         },
@@ -71,7 +80,7 @@ export async function guard<S extends z.ZodType>(
     return {
       ok: false,
       response: json(
-        { error: "Invalid request.", issues: parsed.error.issues },
+        { error: t("invalidRequest"), issues: parsed.error.issues },
         400,
       ),
     };
@@ -96,10 +105,11 @@ export async function chatGuard<S extends z.ZodType>(
   req: Request,
   schema: S,
 ): Promise<GuardOk<z.infer<S>> | GuardFail> {
-  const disabled = chatDisabledReason();
+  const disabled = await chatDisabledReason();
   if (disabled) return { ok: false, response: json({ error: disabled }, 503) };
 
   const body = await req.json().catch(() => null);
+  const t = await errorMessages();
 
   const limit = await checkRateLimit(req, {
     namespace: "chat",
@@ -111,8 +121,7 @@ export async function chatGuard<S extends z.ZodType>(
       ok: false,
       response: json(
         {
-          error:
-            "That's the message limit for today. Email tanngoc.dev@gmail.com and you'll get a real answer.",
+          error: t("chatLimitReached"),
           rateLimited: true,
         },
         429,
@@ -125,7 +134,7 @@ export async function chatGuard<S extends z.ZodType>(
   if (!parsed.success) {
     return {
       ok: false,
-      response: json({ error: "Invalid request." }, 400),
+      response: json({ error: t("invalidRequest") }, 400),
     };
   }
 

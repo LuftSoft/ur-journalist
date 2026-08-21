@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import type { PublishTargetView } from "@/components/generator/PublishPanel";
 import { Button } from "@/components/ui/Button";
+import { useRelativeTime } from "@/lib/hooks/useRelativeTime";
 import type { DocumentPublication } from "@/lib/store";
 import type { PublishMode } from "@/lib/publish/types";
 
@@ -13,16 +15,6 @@ const SELECT_CLASS =
 
 function describeError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
-}
-
-function timeAgo(ms: number): string {
-  const diff = Date.now() - ms;
-  const minutes = Math.round(diff / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }
 
 /**
@@ -51,6 +43,8 @@ export function PublishButton({
   ) => void;
   disabled: boolean;
 }) {
+  const t = useTranslations("studio.publishButton");
+  const relativeTime = useRelativeTime();
   const [targetId, setTargetId] = useState(targets[0]?.id ?? "");
   const [mode, setMode] = useState<PublishMode>("draft");
   const [busy, setBusy] = useState(false);
@@ -78,11 +72,11 @@ export function PublishButton({
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error ?? "Publish failed.");
+      if (!response.ok) throw new Error(payload?.error ?? t("publishFailed"));
       setResult({ url: payload.url });
       onPublished(targetId, { remoteId: payload.remoteId, url: payload.url }, mode);
     } catch (caught) {
-      setError(describeError(caught, "Publish failed."));
+      setError(describeError(caught, t("publishFailed")));
     } finally {
       setBusy(false);
     }
@@ -99,7 +93,7 @@ export function PublishButton({
           setResult(null);
           setError(null);
         }}
-        aria-label="Publish to"
+        aria-label={t("publishTo")}
       >
         {targets.map((target) => (
           <option key={target.id} value={target.id}>
@@ -112,10 +106,10 @@ export function PublishButton({
         value={mode}
         disabled={disabled || busy}
         onChange={(event) => setMode(event.target.value as PublishMode)}
-        aria-label="Publish as"
+        aria-label={t("publishAs")}
       >
-        <option value="draft">As draft</option>
-        <option value="publish">Publish live</option>
+        <option value="draft">{t("asDraft")}</option>
+        <option value="publish">{t("publishLive")}</option>
       </select>
       <Button
         variant="paper"
@@ -123,11 +117,11 @@ export function PublishButton({
         disabled={disabled || busy || !targetId}
         onClick={handlePublish}
       >
-        {busy ? "Publishing…" : existing ? "Republish" : "Publish"}
+        {busy ? t("publishing") : existing ? t("republish") : t("publish")}
       </Button>
       {!result && !error && existing ? (
         <span className="text-xs text-paper-muted">
-          last published {timeAgo(existing.publishedAt)}
+          {t("lastPublished", { time: relativeTime(existing.publishedAt) })}
         </span>
       ) : null}
       {result ? (
@@ -137,7 +131,7 @@ export function PublishButton({
           rel="noreferrer"
           className="text-xs text-accent underline underline-offset-2"
         >
-          View post
+          {t("viewPost")}
         </a>
       ) : null}
       {error ? <span className="text-xs text-danger">{error}</span> : null}
