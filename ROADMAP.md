@@ -7,38 +7,39 @@
 - Ship the no-auth demo first (Phase 1), layer auth + persistence later (Phase 2). Phase 1 is written so Phase 2 is additive, not a rewrite.
 - Vercel AI SDK with a provider-swappable model layer — OpenAI or Anthropic chosen by one env var.
 
-**Where this stands** (updated 2026-08-17): Phases 1–3 and Phase 4 Direction
+**Where this stands** (updated 2026-08-21): Phases 1–3 and Phase 4 Direction
 A (CMS publishing, all 6 tasks) are built and verified. Direction B1 (brand
-voice) is built and verified. Direction C (public API): Tasks 1–2 (key
-management + Bearer auth) are built and verified, and **Task 4 now has its
-first route** — `POST /v1/outlines`, built and verified end to end against a
-real dev server and a real model call. `/v1/articles` and `/v1/jobs/:id`
-still don't exist — both need Task 3's job queue first. A site-wide UI pass
-also landed on top of all of this: dev port 5678, a shared responsive
-navbar, and a light/dark theme + scroll-reveal motion system (see the
-"Site-wide UI pass" entry after Phase 3 below). A follow-up **Studio UI
-refinement** landed 2026-08-20 on top of that: shared `Panel`/`AutoTextarea`
-primitives, a `StepRail` progress indicator, incomplete-draft detection for
-early-terminated article streams, and a `.surface`/`.field` CSS layer
-replacing six components' hand-rolled card/input styles (see the entry right
-after "Site-wide UI pass" below). **Direction D (repurpose)**, planned in
-`docs/growth-directions-ii.md`, is now also built and verified against a
-real model call (see its own entry after Direction C below). **Direction F
-v1 (usage dashboard)** is built and verified against a real local Postgres
-and a real signed-in browser session (its own entry right after D's).
-Direction E (scheduled publish) is still just the plan, gated on Direction
-C Task 3/QStash as that document itself says.
+voice) is built and verified. **Direction C (public API) Tasks 1–4 are now
+all built and verified** — key management, Bearer auth, the QStash job
+queue, and all three `/v1/*` routes (`outlines`, `articles`, `jobs/:id`),
+including a real end-to-end round trip through QStash's local dev server
+(see the "Task 3 + the rest of Task 4" entry under Direction C below; a
+Windows-only `tar` bug in that SDK's dev-server bootstrap is recorded there
+too, since the next person enabling `QSTASH_DEV=true` on Windows will hit it
+identically). Only Tasks 5–7 (SSE streaming, idempotency keys, OpenAPI
+docs) remain in that direction. A site-wide UI pass also landed earlier: dev
+port 5678, a shared responsive navbar, and a light/dark theme +
+scroll-reveal motion system (see the "Site-wide UI pass" entry after Phase 3
+below). A follow-up **Studio UI refinement** landed 2026-08-20 on top of
+that: shared `Panel`/`AutoTextarea` primitives, a `StepRail` progress
+indicator, incomplete-draft detection for early-terminated article streams,
+and a `.surface`/`.field` CSS layer replacing six components' hand-rolled
+card/input styles (see the entry right after "Site-wide UI pass" below).
+**Direction D (repurpose)**, planned in `docs/growth-directions-ii.md`, is
+built and verified against a real model call (see its own entry after
+Direction C below). **Direction F v1 (usage dashboard)** is built and
+verified against a real local Postgres and a real signed-in browser session
+(its own entry right after D's). **Direction E (scheduled publish)** was
+gated on Direction C Task 3/QStash, which is now done — it is next up, still
+just the plan today.
 
 **Next up, in order**:
-1. **Direction C, Task 3** (jobs table + Upstash QStash) — **blocked on the
-   user providing Upstash QStash credentials**; nothing to build here without
-   them. This is the piece `docs/growth-directions.md` itself calls the
-   decision that "shapes everything" for this direction (article generation
-   is too slow to be a synchronous API call). Needed before `/v1/articles`
-   and `/v1/jobs/:id` (the rest of Task 4) can exist.
+1. **Direction E (scheduled publish)** — its own gate (Direction C
+   Task 3/QStash existing) is now satisfied; still just the plan in
+   `docs/growth-directions-ii.md`, nothing built yet.
 2. Direction C, Tasks 5–7 (SSE streaming, idempotency keys, OpenAPI spec +
-   docs) — depend on the rest of Task 4 (`/v1/articles`, `/v1/jobs/:id`)
-   existing first, so also gated on Task 3/QStash.
+   docs) — the rest of Task 4 (`/v1/articles`, `/v1/jobs/:id`) now exists, so
+   these are unblocked too; not started.
 3. Direction B2 (team workspaces) — deliberately last in the original
    recommended order; rewrites the RLS policies protecting customer data, do
    it once there's revenue to justify the risk.
@@ -573,7 +574,7 @@ a live install), and the browser click path through
 the API and storage layers were verified directly instead, which is where
 the real bugs have lived in every phase so far).
 
-#### C — Public API — **tasks 1–2 built (key management + bearer auth); `/v1/outlines` built and verified, rest of Task 4 blocked on Task 3**
+#### C — Public API — **Tasks 1–4 built and verified (key management, bearer auth, job queue, all three `/v1/*` routes); Tasks 5–7 (SSE, idempotency, OpenAPI docs) not started**
 
 Scoped deliberately: `docs/growth-directions.md` calls Task 3 (jobs table +
 QStash) the piece that "shapes everything" for this direction, and it needs
@@ -708,6 +709,132 @@ shows in the build's route table as a dynamic function.
 **Not verified**: `/api/keys`'s own session-cookie round trip (unchanged gap
 from the pass above), and `/v1/articles` / `/v1/jobs/:id` — don't exist yet,
 blocked on Task 3/QStash as noted at the top of this file.
+
+#### Task 3 (job queue) + the rest of Task 4 — **built and verified end to end, including a real QStash round trip**
+
+Picked up 2026-08-21 once the user supplied real Upstash QStash credentials
+(`QSTASH_URL`/`QSTASH_TOKEN`/`QSTASH_CURRENT_SIGNING_KEY`/
+`QSTASH_NEXT_SIGNING_KEY`) in `.env.local`, unblocking exactly the piece
+`docs/growth-directions.md` calls "the decision that shapes everything" for
+this direction: an article takes 30-60s, too slow for a synchronous public
+API response.
+
+- `supabase/migrations/0007_jobs.sql` — same "no grant to `authenticated` at
+  all" shape as `api_keys`/`publish_targets`, for the same reason: the public
+  API is authenticated by bearer key, not cookie session, so nothing in this
+  app ever needs to query `jobs` as the signed-in browser. Stores `brief` +
+  `outline` (so the QStash consumer, a separate request with no access to the
+  original POST body, has what it needs), `result`/`error` (the same
+  `{code, message}` shape `apiKeyGuard` already uses), and `callback_url`.
+- `lib/jobs/store.ts` — user-scoped `create`/`get` (the `POST /v1/articles` /
+  `GET /v1/jobs/:id` side, same `lib/api-keys/store.ts` shape), plus
+  `getJobForProcessing`/`markJobProcessing`/`completeJob`/`failJob`, which are
+  deliberately **not** user-scoped — the one exception to this codebase's
+  "always filter by `user_id`" rule for a service-role table, justified
+  because a job id only ever reaches the QStash consumer through
+  `lib/jobs/queue.ts`, called right after the row is created; nothing outside
+  this codebase can produce a job id to feed the consumer.
+- `lib/jobs/queue.ts` — `enqueueArticleJob()`, a thin `@upstash/qstash`
+  `Client.publishJSON` call targeting `app/api/jobs/process` with only
+  `{ jobId }` in the body — the consumer re-reads brief/outline from the row,
+  so the row stays the single source of truth no matter how many times
+  QStash redelivers the message. Deliberately doesn't pass `devMode` or a
+  hardcoded `baseUrl`: the SDK reads `QSTASH_DEV` itself, so local testing
+  (below) needed no code branch.
+- `app/api/jobs/process/route.ts` — the QStash consumer, wrapped in
+  `verifySignatureAppRouter` from `@upstash/qstash/nextjs`, which checks the
+  `upstash-signature` header before the handler runs at all. Without it this
+  route would be an unauthenticated endpoint that generates a full article
+  for anyone who POSTs to it, on this app's own model budget. Uses
+  `generateText` (not `streamText` — there's no browser session to stream
+  to), and always returns 200 once a job reaches a terminal state, success or
+  failure: a generation failure is the job's own terminal state, not a
+  delivery failure, and letting QStash retry would just fail again
+  identically while spending the model budget a second time. A duplicate
+  QStash delivery of an already-`completed`/`failed` job is a no-op, so a
+  slow-but-successful first run followed by a redelivered retry can't
+  regenerate or overwrite a result the caller may have already read.
+- `lib/jobs/callback.ts` — `deliverJobCallback()`, the "webhook callback so
+  callers don't have to poll" from `docs/growth-directions.md`. Fire-and-log,
+  not fire-and-retry: the caller can always fall back to `GET /v1/jobs/:id`,
+  and the consumer already returns 200 to QStash regardless of this outcome,
+  so a flaky callback endpoint must never turn into a QStash redelivery.
+- `app/api/v1/articles/route.ts` — Task 4's second route. Validates
+  `ArticleRequestSchema` (the same brief+outline shape `/api/article` takes)
+  plus an optional `callback_url`, run through
+  `lib/publish/url-safety.ts`'s `assertPublicHttpUrl` — the same SSRF guard
+  `publish_targets`' `site_url` uses, reused here because a caller-supplied
+  URL this server will later POST to is exactly the vector that guard exists
+  for. Creates the job row, enqueues it, returns `202 { job_id, status:
+  "queued" }`. A missing `QSTASH_TOKEN` returns `503 queue_unavailable`
+  before ever touching `apiKeyGuard` — a deploy misconfiguration, not a
+  caller error, so it's checked alongside the existing
+  `generationDisabledReason()` kill-switch check.
+- `app/api/v1/jobs/[id]/route.ts` — Task 4's third route. Scoped by the
+  calling key's owning user via the same `createJobStore(userId)` shape the
+  create side uses — a job id from one user's key is invisible to a
+  different user's key, even a valid one, returning `404 not_found` rather
+  than leaking that the job exists. `result`/`error` are omitted from the
+  response entirely rather than sent as `null` while queued/processing.
+
+**Local QStash testing hit one Windows-only bug, not visible from reading the
+code.** `@upstash/qstash`'s `devMode`/`QSTASH_DEV` support downloads and
+spawns a local dev-server binary automatically — exactly the "no ngrok
+needed" path this pass was built around — but its extraction step shells out
+to `tar -xf C:\Users\...`, and Git Bash's `tar` on Windows parses the
+`C:\` drive letter as `host:path` remote-tar syntax and fails with `tar:
+Cannot connect to C: resolve failed`. Worked around by letting the SDK
+download the zip once, then extracting it with PowerShell's `Expand-Archive`
+and writing the `.version` file the SDK's own cache check expects by hand —
+after that, `ensureBinary()`'s version-match check finds the cached binary
+and never calls `tar` again. Not a code change (nothing in this repo shells
+out to `tar`); recorded here because the next person hitting `QSTASH_DEV=true`
+on Windows will hit the identical failure.
+
+Verified for real, not just built, running `QSTASH_DEV=true pnpm dev` against
+a fresh `npx supabase db reset --local` (all seven migrations) and a real
+`GEMINI_API_KEY`:
+
+- `scripts/verify-jobs-v1.mjs` — 13 assertions, all passing: `POST
+  /v1/articles` rejects no-auth (401) and a missing `outline` (400 with
+  `issues`); a `callback_url` pointing at `127.0.0.1` is rejected (400
+  `invalid_request`) by the SSRF guard *before* a job row is created; a valid
+  request returns `202 { status: "queued", job_id }`; the job is actually
+  picked up by the local QStash dev server and delivered to the signed
+  consumer (observed `status: "processing"`); it reaches `completed` within
+  90s with a real generated article (title, word count, section count
+  roughly matching the approved outline — 4 sections requested, 4 written);
+  `GET /v1/jobs/:id` rejects no-auth (401), returns `404 not_found` for a
+  different user's key requesting the same job id (not a 403 — existence
+  isn't leaked), and `404` for a wholly unknown id.
+- `scripts/smoke-test-job-callback.mjs` — a direct-import test of
+  `deliverJobCallback()` against a real local HTTP server (the same "test the
+  real function directly" shape `lib/publish/gutenberg.ts` and
+  `lib/publish/ghost.ts` got, needed here because the SSRF guard makes a
+  localhost `callback_url` impossible to reach through the actual route): 4
+  assertions — a completed payload and a failed payload both round-trip with
+  their exact shape (`result`/`error` respectively), a `null` `callback_url`
+  is a silent no-op, and an unreachable `callback_url` is swallowed rather
+  than thrown, matching the file's own "fire-and-log, not fire-and-retry"
+  comment.
+- `scripts/verify-rls.mjs`, `verify-brand-voice-rls.mjs`,
+  `verify-publish-targets-rls.mjs`, `verify-api-keys-rls.mjs` and
+  `verify-outlines-v1.mjs` all re-run clean after the reset — 14/14, 13/13,
+  13/13, 14/14, 7/7, no regression from adding the `jobs` table or the two
+  new routes.
+- `npx tsc --noEmit`, `npm run lint`, and `npm run build` all pass clean;
+  `/api/jobs/process`, `/api/v1/articles`, and `/api/v1/jobs/[id]` all show
+  in the build's route table as dynamic functions.
+
+**Not verified**: the real Upstash cloud QStash queue (this pass exclusively
+used `QSTASH_DEV=true`'s local dev server, per the Windows workaround above —
+the signature-verification code path is identical either way, but an actual
+cloud round trip, including its network latency and retry behavior, was
+never exercised), a real `callback_url` webhook delivered through the actual
+`POST /v1/articles` → completed-job path (blocked by the SSRF guard in local
+dev, covered instead by the direct smoke test above), and `/api/keys`'s own
+session-cookie round trip (unchanged gap, carried forward from the pass
+before this one).
 
 #### D — Repurpose — **built, verified against a real model call**
 
