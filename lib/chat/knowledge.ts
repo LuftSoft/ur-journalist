@@ -59,7 +59,7 @@ by row-level security so only they can read them.
 
 # Who built it
 
-Bùi Tạ Tấn Ngọc — a freelance developer who builds AI-powered web applications
+Bùi Tá Tân Ngọc — a freelance developer who builds AI-powered web applications
 (Next.js, TypeScript, model APIs, streaming interfaces). Contact:
 tanngoc.dev@gmail.com. Portfolio: buitatanngoc.com
 

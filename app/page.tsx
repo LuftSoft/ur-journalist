@@ -5,7 +5,12 @@ import { ChatWidget } from "@/components/chat/ChatWidget";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { MagneticCta } from "@/components/landing/MagneticCta";
 import { Reveal } from "@/components/motion/Reveal";
-import { FAQ_IDS, FEATURE_IDS, PERSONA_IDS, STEP_IDS } from "@/lib/landing/content";
+import {
+  FAQ_IDS,
+  FEATURE_IDS,
+  PERSONA_IDS,
+  STEP_IDS,
+} from "@/lib/landing/content";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("landing");
@@ -16,7 +21,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const WALL_LINES = ["96%", "91%", "94%", "88%", "97%", "90%", "93%", "86%", "95%"];
+const WALL_LINES = [
+  "96%",
+  "91%",
+  "94%",
+  "88%",
+  "97%",
+  "90%",
+  "93%",
+  "86%",
+  "95%",
+];
 
 export default async function Landing() {
   const t = await getTranslations("landing");
@@ -207,10 +222,7 @@ export default async function Landing() {
         </h2>
         <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((feature) => (
-            <li
-              key={feature.id}
-              className="surface surface-lift min-w-0 p-5"
-            >
+            <li key={feature.id} className="surface surface-lift min-w-0 p-5">
               <h3 className="text-base font-medium text-ink-200">
                 {feature.title}
               </h3>
@@ -326,10 +338,7 @@ export default async function Landing() {
       </Reveal>
 
       {/* ----------------------------------------------------------- close */}
-      <Reveal
-        as="section"
-        className="surface mt-28 px-6 py-12 text-center"
-      >
+      <Reveal as="section" className="surface mt-28 px-6 py-12 text-center">
         <h2 className="text-balance text-2xl font-semibold tracking-tight text-ink-200 sm:text-3xl">
           {t("close.heading")}
         </h2>
@@ -345,10 +354,10 @@ export default async function Landing() {
         <p className="text-sm text-ink-400">
           {t("footer.builtByPrefix")}{" "}
           <a
-            href="https://buitatanngoc.com"
+            href="https://tan-ngoc.is-a.dev/"
             className="rounded text-ink-200 underline decoration-ink-600 underline-offset-4 transition-colors hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
           >
-            Bùi Tạ Tấn Ngọc
+            Ngoc Bui
           </a>
           {t("footer.builtBySuffix")}
         </p>
