@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Outline } from "@/lib/ai/schemas";
 import { cn } from "@/lib/cn";
 import { readingTimeMinutes, wordCount } from "@/lib/markdown";
+import { useInkReveal } from "@/lib/use-ink-reveal";
 
 // The markdown pipeline and syntax highlighter are the heaviest modules here
 // and contribute nothing to first paint.
@@ -58,6 +59,9 @@ export function ArticleView({
 
   const busy = isStreaming || regeneratingIndex !== null;
 
+  const articleRef = useRef<HTMLElement>(null);
+  useInkReveal(articleRef, busy);
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="overflow-hidden rounded-2xl border border-paper-edge bg-paper shadow-[0_1px_2px_rgba(0,0,0,0.3),0_24px_60px_-30px_rgba(0,0,0,0.8)]">
@@ -74,6 +78,7 @@ export function ArticleView({
         </div>
 
         <article
+          ref={articleRef}
           className={cn(
             "max-h-[min(70vh,900px)] overflow-y-auto px-6 py-7 sm:px-10 sm:py-9",
             busy && "streaming-caret",

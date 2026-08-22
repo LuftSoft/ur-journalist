@@ -146,7 +146,9 @@
       "startOver": "Start over",
       "writing": "Writing…",
       "writeTheArticle": "Write the article →",
-      "newSectionDefault": "New section"
+      "newSectionDefault": "New section",
+      "editedMark": "edited",
+      "movedMark": "moved"
     },
     "topicForm": {
       "topicLabel": "What should the article be about?",

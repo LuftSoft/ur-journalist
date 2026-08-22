@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { memo, useId } from "react";
+import { memo, useId, useRef, useState } from "react";
 import { AutoTextarea } from "@/components/ui/AutoTextarea";
 import { Button } from "@/components/ui/Button";
 import type { Outline, OutlineSection } from "@/lib/ai/schemas";
@@ -22,7 +22,9 @@ const SectionRow = memo(function SectionRow({
   index,
   total,
   editable,
+  markKind,
   onChange,
+  onHeadingCommitted,
   onMove,
   onRemove,
 }: {
@@ -30,7 +32,9 @@ const SectionRow = memo(function SectionRow({
   index: number;
   total: number;
   editable: boolean;
+  markKind: "edited" | "moved" | undefined;
   onChange: (index: number, next: OutlineSection) => void;
+  onHeadingCommitted: (index: number) => void;
   onMove: (index: number, direction: -1 | 1) => void;
   onRemove: (index: number) => void;
 }) {
@@ -38,6 +42,10 @@ const SectionRow = memo(function SectionRow({
   const ids = useId();
   const headingId = `${ids}-heading`;
   const pointsId = `${ids}-points`;
+
+  // Captured on focus, compared on blur — the "edited" mark should land once
+  // an edit settles, not flash on every keystroke the way onChange would.
+  const headingAtFocusRef = useRef(section.heading);
 
   return (
     <li className="group relative rounded-xl border border-ink-800 bg-ink-850/40 p-3 pl-10 transition-colors hover:border-ink-700 hover:bg-ink-850/70">
@@ -47,6 +55,14 @@ const SectionRow = memo(function SectionRow({
       >
         {String(index + 1).padStart(2, "0")}
       </span>
+
+      {markKind ? (
+        <div className="mb-1">
+          <span className="editorial-mark">
+            {markKind === "edited" ? "✎ " + t("editedMark") : "↻ " + t("movedMark")}
+          </span>
+        </div>
+      ) : null}
 
       <label htmlFor={headingId} className="sr-only">
         {t("sectionHeading", { n: index + 1 })}
@@ -64,6 +80,14 @@ const SectionRow = memo(function SectionRow({
         onChange={(event) =>
           onChange(index, { ...section, heading: event.target.value })
         }
+        onFocus={() => {
+          headingAtFocusRef.current = section.heading;
+        }}
+        onBlur={() => {
+          if (section.heading !== headingAtFocusRef.current) {
+            onHeadingCommitted(index);
+          }
+        }}
       />
 
       <label htmlFor={pointsId} className="sr-only">
@@ -138,6 +162,31 @@ export function OutlineEditor({
   const t = useTranslations("studio.outlineEditor");
   const ids = useId();
 
+  // Transient "a red pen touched this" marks — cleared on their own timer,
+  // one per row, so a second edit/move on the same row restarts its own
+  // timer instead of stacking or clearing early.
+  const [marks, setMarks] = useState<Record<number, "edited" | "moved">>({});
+  const markTimers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+
+  function flashMark(indexes: number[], kind: "edited" | "moved") {
+    setMarks((current) => {
+      const next = { ...current };
+      for (const index of indexes) next[index] = kind;
+      return next;
+    });
+    for (const index of indexes) {
+      clearTimeout(markTimers.current[index]);
+      markTimers.current[index] = setTimeout(() => {
+        setMarks((current) => {
+          if (current[index] !== kind) return current;
+          const next = { ...current };
+          delete next[index];
+          return next;
+        });
+      }, 1000);
+    }
+  }
+
   function updateSection(index: number, next: OutlineSection) {
     const sections = [...outline.sections];
     sections[index] = next;
@@ -150,6 +199,7 @@ export function OutlineEditor({
     const sections = [...outline.sections];
     [sections[index], sections[target]] = [sections[target], sections[index]];
     onChange({ ...outline, sections });
+    flashMark([index, target], "moved");
   }
 
   function removeSection(index: number) {
@@ -209,7 +259,9 @@ export function OutlineEditor({
             index={index}
             total={outline.sections.length}
             editable={editable}
+            markKind={marks[index]}
             onChange={updateSection}
+            onHeadingCommitted={(i) => flashMark([i], "edited")}
             onMove={moveSection}
             onRemove={removeSection}
           />
