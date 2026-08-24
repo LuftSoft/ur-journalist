@@ -574,7 +574,7 @@ a live install), and the browser click path through
 the API and storage layers were verified directly instead, which is where
 the real bugs have lived in every phase so far).
 
-#### C — Public API — **Tasks 1–6 built and verified (key management, bearer auth, job queue, all three `/v1/*` routes, SSE streaming, idempotency keys); Task 7 (OpenAPI spec, docs page, Postman collection) not started**
+#### C — Public API — **all seven tasks built and verified (key management, bearer auth, job queue, all three `/v1/*` routes, SSE streaming, idempotency keys, OpenAPI spec + docs page + Postman collection)**
 
 Scoped deliberately: `docs/growth-directions.md` calls Task 3 (jobs table +
 QStash) the piece that "shapes everything" for this direction, and it needs
@@ -927,6 +927,112 @@ pass carries), and no scheduled cleanup exists yet for
 `idempotency_keys` rows older than 24h (noted as an open item in the
 migration's own comment — the table has no caller-facing read path, so this
 is free to add later without touching route code).
+
+#### Task 7 (OpenAPI spec, docs page, Postman collection) — **built and verified**
+
+`docs/growth-directions.md`'s own instruction for this task — "write the
+OpenAPI spec first and generate from it... so the published docs and the
+collection can't drift apart" — is the load-bearing design decision here:
+one file is the single source of truth, and everything a person actually
+reads is generated from it, not hand-duplicated.
+
+- `public/openapi.json` — a hand-authored OpenAPI 3.1 document covering all
+  three `/v1/*` routes: full request/response schemas (`Brief`, `Outline`,
+  `ArticleRequest`, `Job`, `JobResult`, `BrandVoiceProfile`), every error
+  shape this direction's routes actually return (`ErrorBody` +
+  named `components.responses` for the ones shared across routes —
+  `Unauthorized`, `RateLimited`, `GenerationDisabled`, `IdempotencyKeyReused`,
+  `RequestInProgress`, and a combined `InvalidRequest` that covers both
+  `invalid_request` and `invalid_idempotency_key`, since both share status
+  `400` and OpenAPI can't key two response objects under one status code),
+  and the `?stream` branch's SSE framing — documented in prose (three event
+  types, an example frame sequence) rather than modeled as a JSON schema,
+  since OpenAPI has no native representation for an event stream's shape.
+  Lives in `public/` (not a source-only `openapi/` directory) specifically so
+  it's also reachable at runtime, unbuilt, at `/openapi.json` — the same
+  "anything under `public/` is both an importable module and a served file"
+  trick this task leans on twice (see the docs page below).
+  - Validated against the real schema, not just eyeballed:
+    `npx @redocly/cli lint public/openapi.json` — 0 errors (one real one
+    caught and fixed: 3.0-era `nullable: true` isn't valid OpenAPI 3.1,
+    which uses JSON Schema's `type: ["string","null"]` instead). 3 warnings
+    left as-is and expected — this API has no `info.license` to declare, and
+    the two `servers` entries are deliberately `localhost`/a placeholder
+    domain, since this deployment has no fixed production origin yet.
+- `app/docs/api/page.tsx` — a static server component (shows as `○` in the
+  build's route table, zero client JS) that imports `public/openapi.json`
+  directly and renders every endpoint from it: method, path, summary,
+  parameters, request/response examples, all pulled from the spec object
+  rather than retyped. A small local markdown-lite renderer (`Prose`,
+  `renderInline` — bold + inline code + one fenced-code-block case, the only
+  three shapes this spec's own prose actually uses) handles the
+  `description` strings without reaching for `components/Markdown.tsx`,
+  which is a client component built for streaming article bodies on the
+  paper surface, not static reference prose in the site's own dark/light
+  theme. The error-code reference table at the bottom is the one part
+  that's hand-curated rather than derived — the spec's own error responses
+  are scattered across per-operation `$ref`s and inline `502`s, the right
+  shape for "what can *this route* return," not "what does *this code*
+  mean" (a flat table a caller's error handler is actually written
+  against).
+  - One real bug caught by `next build`, not by review: `GET /v1/jobs/{id}`'s
+    `id` path parameter has no `description` in the spec (optional per
+    OpenAPI itself), and the page's renderer assumed every parameter had
+    one — `text.split` on `undefined` failed the static-export prerender.
+    Fixed both ways: added the missing description, and made the page's own
+    `OpenApiParameter` type and renderer treat `description` as optional,
+    since a future parameter shipping without one shouldn't be able to
+    break the build again.
+  - Wired into the rest of the site the way every other page is: an
+    `apiDocs` namespace in `messages/en.json` for the page's own chrome
+    copy (headings, the auth/rate-limit/idempotency summary cards) via
+    `getTranslations`/`t.rich` — the same pattern `app/app/usage/page.tsx`
+    uses — and a `docs` entry in `Navbar.tsx`'s `NAV_LINKS`. The
+    spec-derived content itself (endpoint descriptions, schemas, examples)
+    deliberately does **not** go through `next-intl`: it's reference data
+    generated from `public/openapi.json`, the same way an AI-generated
+    article body is data rather than UI chrome.
+- `scripts/build-postman-collection.py` + `docs/postman/outline-public-api.postman_collection.json`
+  (also copied to `public/outline-public-api.postman_collection.json` for
+  the docs page's download link, same "importable and servable" shape as
+  the spec above) — built with the repo's `postman-api-docs` skill. Every
+  request/response JSON body embedded in the collection is read out of
+  `public/openapi.json` programmatically (`resolve()` follows the same
+  `$ref` shape the docs page's own resolver does), not retyped, so the two
+  can't independently drift the way `docs/growth-directions.md` warns
+  about. Bilingual VI/EN throughout the request descriptions, per the
+  skill's own template — a deliberate difference from the docs page's
+  English-only chrome, since `i18n/request.ts`'s single-fixed-locale
+  decision is about *this app's UI*, not about a downloadable reference
+  artifact aimed at a wider audience than the current single-locale site.
+  `POST /v1/articles`'s two response modes got two separate Postman items
+  (`Xếp hàng bài viết — Queue article` / `Stream bài viết (SSE) — Stream
+  article (SSE)`) rather than one, since they're different request shapes
+  (`callback_url` vs. `?stream`) with materially different response
+  handling in Postman's own UI (JSON body vs. a raw SSE text stream).
+  - Validated against the official schema, not just "it round-trips":
+    `python3 -c "...jsonschema.Draft4Validator(schema).iter_errors(data)..."`
+    against `https://schema.getpostman.com/json/collection/v2.1.0/collection.json`
+    — 0 errors. (`npx ajv-cli` was tried first and failed for an unrelated
+    reason — Postman's schema is itself Draft-04, which the installed ajv
+    major version no longer bundles a meta-schema for by default — so this
+    fell back to Python's `jsonschema`, which still validates Draft-04
+    natively.)
+
+`npx tsc --noEmit`, `npx eslint .`, and `npx next build` all pass clean —
+`/docs/api` shows as a static (`○`) route. The docs page was also visually
+checked in a real browser (Claude-in-Chrome), light and dark theme both, not
+just built: endpoint cards, the bullet-listed `?stream` vs. queued
+explanation, wide JSON code blocks scrolling inside their own container
+instead of the page, and the error table all render as designed in both
+themes.
+
+**Not verified**: an actual import of `outline-public-api.postman_collection.json`
+into a running Postman client (the schema validation above proves the file
+is well-formed Postman v2.1, not that Postman's own UI renders every
+markdown section the way intended), and the "production" server entry in
+`public/openapi.json` is a placeholder — this deployment has no fixed
+production origin yet to put there for real.
 
 #### D — Repurpose — **built, verified against a real model call**
 

@@ -1,0 +1,362 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AI Blog Writer — Public API",
+    "version": "1",
+    "description": "Programmatic access to outline and article generation. Every route below requires a bearer API key (Settings → API Keys in the app) and is versioned at `/api/v1` — additive changes only; anything breaking ships as `/api/v2` alongside it, not in place of it.\n\nEvery response, success or error, carries `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` (epoch ms) for this key's own quota — separate from any UI quota a signed-in browser session uses. Not repeated on each response entry below to avoid a header block on all fifteen-odd response cases; it applies uniformly.\n\nThis file is the single source of truth the in-app docs page (`/docs/api`) and the published Postman collection are both generated from — see `docs/growth-directions.md`'s \"API surface rules\" for why (so the two can't drift apart).",
+    "contact": {
+      "name": "AI Blog Writer",
+      "url": "https://github.com/search?q=ai-blog-writer"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5678/api",
+      "description": "Local development (`npm run dev`)"
+    },
+    {
+      "url": "https://your-deployment.example.com/api",
+      "description": "Production — replace with this deployment's own origin (NEXT_PUBLIC_SITE_URL / the Vercel production URL)"
+    }
+  ],
+  "tags": [
+    { "name": "outlines", "description": "Synchronous — fits comfortably inside one request." },
+    { "name": "articles", "description": "Asynchronous by default (30-60s generation): queue-and-poll, or hold the connection open for SSE." },
+    { "name": "jobs", "description": "Poll a queued article job's status and result." }
+  ],
+  "paths": {
+    "/v1/outlines": {
+      "post": {
+        "tags": ["outlines"],
+        "operationId": "createOutline",
+        "summary": "Generate an article outline",
+        "description": "Synchronous — an outline is cheap and fast enough to return directly in the response, unlike article generation below. Supports `Idempotency-Key` (see the header description): a retry with the same key and the same body replays the original outline instead of generating a second one.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Brief" },
+              "example": {
+                "topic": "Why idempotency keys matter for async AI APIs",
+                "audience": "developers integrating a public API",
+                "tone": "technical",
+                "length": "short",
+                "language": "en",
+                "keywords": ["idempotency", "retries", "public API"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A generated outline. Every response on this route (success or error) also carries the `X-RateLimit-*` headers documented once at the top of this document, not repeated on each response here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["outline"],
+                  "properties": { "outline": { "$ref": "#/components/schemas/Outline" } }
+                },
+                "example": {
+                  "outline": {
+                    "title": "Idempotency Keys: The Missing Piece in Async AI APIs",
+                    "angle": "A 30-60s article endpoint without idempotency keys forces callers to choose between eating a timeout or risking a duplicate bill.",
+                    "sections": [
+                      {
+                        "heading": "Why 60-second jobs make retries the normal case",
+                        "keyPoints": ["Vercel's own function ceiling", "clients that give up before the model finishes"]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/RequestInProgress" },
+          "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": {
+            "description": "The model failed to produce an outline.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "generation_failed", "message": "The model failed to produce an outline. Try again." } } } }
+          },
+          "503": { "$ref": "#/components/responses/GenerationDisabled" }
+        }
+      }
+    },
+    "/v1/articles": {
+      "post": {
+        "tags": ["articles"],
+        "operationId": "createArticle",
+        "summary": "Queue an article, or stream one",
+        "description": "An article takes 30-60s to generate — too slow for a plain synchronous response, and past Vercel Hobby's 60s function cap on some plans. Two ways to get the result, chosen by the `stream` query parameter:\n\n* **Queued (default)** — returns `202` with a `job_id` immediately. Poll `GET /v1/jobs/{id}`, or supply `callback_url` to get pushed the result instead of polling. Supports `Idempotency-Key`: a retry with the same key and body returns the **same** `job_id` rather than queueing a second job.\n* **`?stream`** — holds the connection open and returns the article as `text/event-stream` (see the `200` response below). Mutually exclusive with `callback_url`. Does **not** support `Idempotency-Key` — there is no response left to replay once tokens have already been written to a connection that timed out; holding the connection open is itself the feature for callers who need retry-proof delivery.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "description": "Presence-based, not boolean-valued — include the key (`?stream`) to switch to the SSE response below. Any value, including none, turns streaming on; omit the parameter entirely for the queued response.",
+            "schema": { "type": ["string", "null"] }
+          },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ArticleRequest" },
+              "example": {
+                "brief": {
+                  "topic": "Why idempotency keys matter for async AI APIs",
+                  "audience": "developers integrating a public API",
+                  "tone": "technical",
+                  "length": "short",
+                  "language": "en",
+                  "keywords": ["idempotency", "retries", "public API"]
+                },
+                "outline": {
+                  "title": "Idempotency Keys: The Missing Piece in Async AI APIs",
+                  "angle": "A 30-60s article endpoint without idempotency keys forces callers to choose between eating a timeout or risking a duplicate bill.",
+                  "sections": [
+                    { "heading": "Why 60-second jobs make retries the normal case", "keyPoints": ["Vercel's own function ceiling", "clients that give up before the model finishes"] }
+                  ]
+                },
+                "callback_url": "https://example.com/webhooks/blog-writer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "**Only when `?stream` is set.** A `text/event-stream` response. Three frame types, in order: zero or more `chunk` frames as text arrives, then exactly one of `done` or `error` — never both, never neither.\n\n```\nevent: chunk\ndata: {\"delta\":\"# Idempotency Keys\\n\\n\"}\n\nevent: chunk\ndata: {\"delta\":\"Async AI APIs...\"}\n\nevent: done\ndata: {\"result\":{\"markdown\":\"# Idempotency Keys\\n\\nAsync AI APIs...\",\"title\":\"Idempotency Keys\",\"wordCount\":842,\"readingTimeMinutes\":4}}\n```\n\nAn `error` frame instead of `done` carries the same `{ code, message }` shape every other error response on this API uses (`generation_incomplete` if the model stopped before finishing, `generation_failed` if it failed outright) — concatenated `chunk` deltas up to that point are still whatever text was produced, just incomplete.",
+            "content": {
+              "text/event-stream": {
+                "schema": { "type": "string", "description": "A sequence of `event: <name>\\ndata: <json>\\n\\n` frames — see the description above for the exact shape of each event's `data`." }
+              }
+            }
+          },
+          "202": {
+            "description": "**Only without `?stream`.** The job was queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["job_id", "status"],
+                  "properties": {
+                    "job_id": { "type": "string", "format": "uuid" },
+                    "status": { "type": "string", "const": "queued" }
+                  }
+                },
+                "example": { "job_id": "5b1e9c2a-2f0e-4b3a-9c9e-2a6a2f0e4b3a", "status": "queued" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/RequestInProgress" },
+          "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": {
+            "description": "Queueing (or, for `?stream`, generation itself) failed.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "queue_failed", "message": "Could not queue the job. Try again." } } } }
+          },
+          "503": { "$ref": "#/components/responses/GenerationDisabled" }
+        }
+      }
+    },
+    "/v1/jobs/{id}": {
+      "get": {
+        "tags": ["jobs"],
+        "operationId": "getJob",
+        "summary": "Get a queued article job",
+        "description": "Scoped to the calling key's owning user — a job id created by one user's key returns `404`, not `403`, for a different user's key. Existence isn't leaked.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "The `job_id` returned by `POST /v1/articles`.", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job's current state. `result`/`error` are omitted entirely (not sent as `null`) while the job is still `queued`/`processing`.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Job" },
+                "examples": {
+                  "processing": { "value": { "id": "5b1e9c2a-2f0e-4b3a-9c9e-2a6a2f0e4b3a", "status": "processing" } },
+                  "completed": {
+                    "value": {
+                      "id": "5b1e9c2a-2f0e-4b3a-9c9e-2a6a2f0e4b3a",
+                      "status": "completed",
+                      "result": { "markdown": "# Idempotency Keys\n\n...", "title": "Idempotency Keys", "wordCount": 842, "readingTimeMinutes": 4 }
+                    }
+                  },
+                  "failed": {
+                    "value": {
+                      "id": "5b1e9c2a-2f0e-4b3a-9c9e-2a6a2f0e4b3a",
+                      "status": "failed",
+                      "error": { "code": "generation_failed", "message": "The model failed to produce an article." }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": {
+            "description": "No job with that id, or it belongs to a different user's key.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "not_found", "message": "No job with that id." } } } }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "blw_live_<random>",
+        "description": "Created and revoked from the app's API Keys settings panel. The plaintext secret is shown exactly once, at creation — there is no \"reveal key\" endpoint; a lost key is rotated, not recovered."
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any string up to 200 characters, caller-generated (a UUID is a reasonable default). A retry with the same key **and the same request body** replays the original response instead of running generation (or queueing a job) again — see `docs/growth-directions.md`'s \"timeouts and retries are the normal case, not the edge case\" at 60s. Reusing a key with a **different** body is rejected (`422`); two truly concurrent requests on the same fresh key resolve to one success and one `409` telling the loser to retry shortly, never two generations. Optional — omit it and every request is treated independently, retries included.",
+        "schema": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing, malformed, or invalid/revoked bearer key.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "unauthorized", "message": "Missing or malformed Authorization header. Expected: Bearer <api key>." } } } }
+      },
+      "InvalidRequest": {
+        "description": "Two distinct causes share this status: the request body doesn't match the expected shape (`invalid_request`, `issues` is Zod's own issue list), or the `Idempotency-Key` header itself is malformed (`invalid_idempotency_key` — over 200 characters).",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorBody" },
+            "examples": {
+              "invalid_request": { "value": { "error": { "code": "invalid_request", "message": "Request body does not match the expected brief shape.", "issues": [{ "path": ["topic"], "message": "String must contain at least 3 character(s)" }] } } },
+              "invalid_idempotency_key": { "value": { "error": { "code": "invalid_idempotency_key", "message": "Idempotency-Key must be 200 characters or fewer." } } }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "This key's daily quota is exhausted (default 100/day, see `X-RateLimit-*` below).",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "rate_limited", "message": "API key limit reached (100/day)." } } } }
+      },
+      "GenerationDisabled": {
+        "description": "This deployment has no model provider configured — a deploy-time issue, not the caller's.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "generation_disabled", "message": "Generation is not configured on this deployment." } } } }
+      },
+      "IdempotencyKeyReused": {
+        "description": "This `Idempotency-Key` was already used for a request with a **different** body.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "idempotency_key_reused", "message": "This Idempotency-Key was already used for a request with a different body." } } } }
+      },
+      "RequestInProgress": {
+        "description": "Another request with this exact `Idempotency-Key` is still being processed. Retry shortly rather than immediately.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" }, "example": { "error": { "code": "request_in_progress", "message": "A request with this Idempotency-Key is still being processed. Retry shortly." } } } }
+      }
+    },
+    "schemas": {
+      "ErrorBody": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "description": "Stable, machine-readable. Never a provider's own raw error text — that changes without notice and can carry prompt content." },
+              "message": { "type": "string", "description": "Human-readable." },
+              "issues": { "type": "array", "description": "Only present for `invalid_request` — Zod's own validation issues.", "items": { "type": "object" } }
+            }
+          }
+        }
+      },
+      "BrandVoiceProfile": {
+        "type": "object",
+        "description": "A structured style profile, not a fine-tune — most of the benefit of \"sounds like them\" for none of the lock-in. Optional; omit or send `null` for the default house voice.",
+        "properties": {
+          "averageSentenceLength": { "type": "string", "enum": ["short", "medium", "long"] },
+          "person": { "type": "string", "enum": ["first-singular", "first-plural", "second", "third"] },
+          "formality": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "vocabulary": { "type": "array", "maxItems": 15, "items": { "type": "string", "maxLength": 40 } },
+          "bannedWords": { "type": "array", "maxItems": 15, "items": { "type": "string", "maxLength": 40 } },
+          "structuralHabits": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 140 } },
+          "exampleOpenings": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 240 } }
+        }
+      },
+      "Brief": {
+        "type": "object",
+        "required": ["topic"],
+        "properties": {
+          "topic": { "type": "string", "minLength": 3, "maxLength": 200 },
+          "audience": { "type": "string", "maxLength": 120, "default": "" },
+          "tone": { "type": "string", "enum": ["professional", "conversational", "technical", "persuasive", "storytelling"], "default": "professional" },
+          "length": { "type": "string", "enum": ["short", "medium", "long"], "default": "medium", "description": "short: 500-700 words · medium: 900-1200 · long: 1400-1800." },
+          "language": { "type": "string", "enum": ["vi", "en"], "default": "en" },
+          "keywords": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 40 }, "default": [] },
+          "brandVoice": { "oneOf": [{ "$ref": "#/components/schemas/BrandVoiceProfile" }, { "type": "null" }], "default": null }
+        }
+      },
+      "OutlineSection": {
+        "type": "object",
+        "required": ["heading", "keyPoints"],
+        "properties": {
+          "heading": { "type": "string" },
+          "keyPoints": { "type": "array", "items": { "type": "string" }, "description": "2-4 concrete points this section must cover." }
+        }
+      },
+      "Outline": {
+        "type": "object",
+        "required": ["title", "angle", "sections"],
+        "properties": {
+          "title": { "type": "string" },
+          "angle": { "type": "string", "description": "One sentence stating the article's argument or promise." },
+          "sections": { "type": "array", "items": { "$ref": "#/components/schemas/OutlineSection" }, "description": "4-7 sections." }
+        }
+      },
+      "ArticleRequest": {
+        "type": "object",
+        "required": ["brief", "outline"],
+        "properties": {
+          "brief": { "$ref": "#/components/schemas/Brief" },
+          "outline": { "$ref": "#/components/schemas/Outline" },
+          "callback_url": { "type": "string", "format": "uri", "maxLength": 500, "description": "Webhook the finished job is POSTed to, so the caller doesn't have to poll. Must resolve to a public address — rejected (400) if it points at a private/loopback range. Not accepted together with `?stream`." }
+        }
+      },
+      "JobResult": {
+        "type": "object",
+        "required": ["markdown", "title", "wordCount", "readingTimeMinutes"],
+        "properties": {
+          "markdown": { "type": "string" },
+          "title": { "type": "string" },
+          "wordCount": { "type": "integer" },
+          "readingTimeMinutes": { "type": "integer" }
+        }
+      },
+      "Job": {
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["queued", "processing", "completed", "failed"] },
+          "result": { "$ref": "#/components/schemas/JobResult" },
+          "error": {
+            "type": "object",
+            "properties": { "code": { "type": "string" }, "message": { "type": "string" } }
+          }
+        }
+      }
+    }
+  }
+}

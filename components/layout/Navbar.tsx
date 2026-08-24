@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 const NAV_LINKS = [
   { href: "/", labelKey: "home" },
   { href: "/app", labelKey: "write" },
+  { href: "/docs/api", labelKey: "docs" },
 ] as const;
 
 const LINK =
