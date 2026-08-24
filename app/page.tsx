@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ChatWidget } from "@/components/chat/ChatWidget";
+import { CursorGlow } from "@/components/landing/CursorGlow";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { MagneticCta } from "@/components/landing/MagneticCta";
 import { Reveal } from "@/components/motion/Reveal";
@@ -71,6 +72,7 @@ export default async function Landing() {
       id="main"
       className="mx-auto w-full max-w-[76rem] px-5 pb-24 pt-10 sm:px-8"
     >
+      <CursorGlow />
       {/* ------------------------------------------------------------ hero */}
       <section className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="min-w-0">

@@ -132,7 +132,13 @@ body {
    contrast wash behind everything gives the surfaces something to sit in
    without adding a single element to any component or a byte of JS.
    `fixed` + `-z-10` + `pointer-events:none` means it never enters layout,
-   never scrolls, and never intercepts a click. */
+   never scrolls, and never intercepts a click.
+
+   The first blob's position is a CSS var with the original static fallback
+   (18% -8%) so every route renders exactly as before; only the landing page
+   mounts components/landing/CursorGlow.tsx, which drives the var to trail
+   the cursor there and removes it on unmount, restoring the static fallback
+   everywhere else. */
 body::before {
   content: "";
   position: fixed;
@@ -141,7 +147,7 @@ body::before {
   pointer-events: none;
   background:
     radial-gradient(
-      60rem 34rem at 18% -8%,
+      60rem 34rem at var(--cursor-glow-x, 18%) var(--cursor-glow-y, -8%),
       color-mix(in oklab, var(--color-accent) 11%, transparent),
       transparent 70%
     ),
@@ -157,7 +163,7 @@ body::before {
 :root[data-theme="light"] body::before {
   background:
     radial-gradient(
-      60rem 34rem at 18% -8%,
+      60rem 34rem at var(--cursor-glow-x, 18%) var(--cursor-glow-y, -8%),
       color-mix(in oklab, var(--color-accent) 14%, transparent),
       transparent 68%
     ),
