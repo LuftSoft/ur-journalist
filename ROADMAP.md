@@ -574,7 +574,7 @@ a live install), and the browser click path through
 the API and storage layers were verified directly instead, which is where
 the real bugs have lived in every phase so far).
 
-#### C — Public API — **Tasks 1–4 built and verified (key management, bearer auth, job queue, all three `/v1/*` routes); Tasks 5–7 (SSE, idempotency, OpenAPI docs) not started**
+#### C — Public API — **Tasks 1–6 built and verified (key management, bearer auth, job queue, all three `/v1/*` routes, SSE streaming, idempotency keys); Task 7 (OpenAPI spec, docs page, Postman collection) not started**
 
 Scoped deliberately: `docs/growth-directions.md` calls Task 3 (jobs table +
 QStash) the piece that "shapes everything" for this direction, and it needs
@@ -835,6 +835,98 @@ never exercised), a real `callback_url` webhook delivered through the actual
 dev, covered instead by the direct smoke test above), and `/api/keys`'s own
 session-cookie round trip (unchanged gap, carried forward from the pass
 before this one).
+
+#### Tasks 5–6 (SSE streaming, idempotency keys) — **built and verified against a real local Postgres + real model calls**
+
+- `app/api/v1/articles/route.ts` gained a `?stream` branch (Task 5) —
+  `streamArticle()`, called before the queue/`qstashConfigured()` check runs
+  at all, so a caller that only wants to stream never needs `QSTASH_TOKEN`
+  configured. Reuses the exact `streamText` call `app/api/article/route.ts`
+  (the internal UI route) already makes — same model tier, same
+  `providerCallOptions()` — but frames the output as `text/event-stream`
+  instead of a raw text stream, since a public API has callers outside this
+  app's own fetch-and-decode client. Three event types: `chunk` (`{ delta }`)
+  as text arrives, then exactly one of `done` (`{ result }`, the same
+  `JobResult` shape `GET /v1/jobs/:id` returns) or `error`
+  (`{ error: { code, message } }`) — never both, never neither. `?stream` and
+  `callback_url` are mutually exclusive (400 if both given): one is "push me
+  the result later," the other is "I'm holding the connection open."
+  `maxDuration` on the route moved from 30 to 60 accordingly.
+- `lib/idempotency.ts` + `supabase/migrations/0008_idempotency_keys.sql`
+  (Task 6) — `beginIdempotent()`/`finishIdempotent()`/`abandonIdempotent()`,
+  wired into `POST /v1/outlines` and the queued (non-`?stream`) branch of
+  `POST /v1/articles`. An `Idempotency-Key` header on either route makes a
+  retry with the same key + body replay the *original* response (same
+  `job_id` for `/v1/articles`, not a second queued job) instead of paying for
+  generation again — `docs/growth-directions.md`'s own framing: "timeouts and
+  retries are the normal case" at 60s. Deliberately **not** wired into the
+  `?stream` branch: there's no response left to replay once tokens have
+  already been written to a connection that timed out, and Task 5's own
+  premise — a caller willing to hold the connection open — is itself the
+  answer for callers who need delivery to survive a retry.
+  - Race-safe by construction, not by a check-then-act read: a caller-supplied
+    key first gets an `INSERT` (a `'in_progress'` placeholder) racing on a
+    `unique (key_id, endpoint, idempotency_key)` index, not a `SELECT` that a
+    second concurrent request could slip past. The loser of that race sees a
+    `23505` and looks the row up — a `request_hash` mismatch (same key, a
+    *different* body) is `422`; a still-`'in_progress'` row (a genuinely
+    concurrent retry, the case this all exists for) is `409
+    request_in_progress`; a `'completed'` row is replayed. A stale
+    `'in_progress'` row (>120s — generous next to every public route's own
+    60s ceiling) is reclaimed rather than blocking that key forever, covering
+    a handler that crashed between `beginIdempotent` and
+    `finish`/`abandonIdempotent`.
+  - `finishIdempotent` (persist, replayable) vs. `abandonIdempotent` (delete
+    the placeholder) is a deliberate split on every exit path: a 2xx or a
+    deterministic 4xx is cached, because replaying it is correct and cheap; a
+    502/503 caused by this app's own side (a failed model call, a failed
+    enqueue) is abandoned instead, so a retry actually attempts generation
+    again rather than replaying a transient failure forever.
+
+Verified against a real local Postgres (`npx supabase start` +
+`npx supabase migration up --local`, applying `0008_idempotency_keys.sql`
+cleanly on top of the existing seven migrations) and `QSTASH_DEV=true pnpm
+dev` with a real `GEMINI_API_KEY`:
+
+- `scripts/verify-v1-idempotency-and-sse.mjs` — new, 13/13 assertions
+  passing: `POST /v1/outlines` with an `Idempotency-Key` returns a real
+  outline, a retry with the same key + body replays it byte-for-byte (checked
+  by a sorted-key deep-equal, not `JSON.stringify` — a jsonb round trip
+  reorders object keys, which is Postgres's doing, not a correctness bug), a
+  reused key with a *different* body is `422 idempotency_key_reused`, and two
+  truly concurrent requests on a fresh key resolve to exactly one `200` and
+  one `409 request_in_progress`. `POST /v1/articles` with a key returns `202`
+  once, then the identical `job_id` on retry. `POST /v1/articles?stream`
+  rejects no-auth (401) and `callback_url` combined with `?stream` (400),
+  returns real `text/event-stream` framing, and ends with exactly one
+  terminal event — a `done` with the article, or a well-formed `error`.
+  - One real finding while writing this script, not a code bug: the initial
+    version compared replay bodies with plain `JSON.stringify` equality and
+    failed — the *data* was identical, only the key order jsonb returned it
+    in differed. Fixed in the script (sorted-key comparison), not the app;
+    `response_body`'s actual bytes were never compared before storing, only
+    after reading back, so this never touched a real request.
+  - The SSE model call itself hit `finishReason: 'other'` (an early stop) on
+    one run in this environment, and a separate real `/api/jobs/process`
+    generation hit `AI_APICallError: Headers Timeout Error` against
+    `generativelanguage.googleapis.com` after 3 retries (13 minutes) on
+    another — both the same Gemini-`-latest` early-stop/network flakiness
+    §350's studio-refinement entry ("Gemini returns `finishReason: "other"`
+    ... partway through") already documents, not something Task 5
+    introduced. `streamArticle()`'s job is to report that honestly as an
+    `error` frame instead of masking it, which is exactly what it did — the
+    verify script asserts the *framing* is correct (exactly one terminal
+    event, well-formed either way), not that the model always finishes.
+- `npx tsc --noEmit`, `npx eslint`, and `npx next build` all pass clean;
+  `/api/v1/articles` still shows as one dynamic route in the build's route
+  table (the `?stream` branch is a query param, not a separate file).
+
+**Not verified**: the real Upstash cloud QStash queue for the idempotent
+`/v1/articles` path (same `QSTASH_DEV=true` local-dev-server gap Task 3's own
+pass carries), and no scheduled cleanup exists yet for
+`idempotency_keys` rows older than 24h (noted as an open item in the
+migration's own comment — the table has no caller-facing read path, so this
+is free to add later without touching route code).
 
 #### D — Repurpose — **built, verified against a real model call**
 
